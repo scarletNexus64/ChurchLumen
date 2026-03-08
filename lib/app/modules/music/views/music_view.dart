@@ -139,7 +139,7 @@ class MusicView extends GetView<MusicController> {
 
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
-          // Nouveaux albums
+          // Titres / Pistes
           SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +147,7 @@ class MusicView extends GetView<MusicController> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
-                    'Nouveaux albums',
+                    'Titres Récents',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -156,15 +156,77 @@ class MusicView extends GetView<MusicController> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  height: 200,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: 5,
-                    itemBuilder: (context, index) => _buildAlbumCard(index),
-                  ),
-                ),
+                Obx(() {
+                  if (controller.isLoading.value && controller.musicList.isEmpty) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (controller.musicList.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('Aucune musique disponible'),
+                    );
+                  }
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: controller.musicList.length,
+                    itemBuilder: (context, index) {
+                      final track = controller.musicList[index];
+                      final isPlaying = controller.currentlyPlaying.value?.id == track.id && controller.isPlaying.value;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            image: track.thumbnailUrl != null
+                                ? DecorationImage(
+                                    image: NetworkImage(track.thumbnailUrl!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
+                            color: const Color(0xFF6366F1),
+                          ),
+                          child: track.thumbnailUrl == null
+                              ? const Icon(Icons.music_note, color: Colors.white)
+                              : null,
+                        ),
+                        title: Text(
+                          track.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          track.author.name,
+                          style: const TextStyle(color: Color(0xFF6B7280)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: Icon(
+                                track.isLiked ? Icons.favorite : Icons.favorite_border,
+                                color: track.isLiked ? Colors.red : const Color(0xFF6B7280),
+                              ),
+                              onPressed: () => controller.likeTrack(track.id),
+                            ),
+                            IconButton(
+                              icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                              color: const Color(0xFF6366F1),
+                              iconSize: 32,
+                              onPressed: () => controller.togglePlay(track),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                }),
               ],
             ),
           ),

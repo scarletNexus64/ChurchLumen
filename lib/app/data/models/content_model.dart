@@ -70,6 +70,43 @@ class ContentModel {
     );
   }
 
+  factory ContentModel.fromJson(Map<String, dynamic> json) {
+    List<String> medias = [];
+    if (json['media_urls'] != null) {
+      if (json['media_urls'] is List) {
+        medias = List<String>.from(json['media_urls']);
+      } else if (json['media_urls'] is String) {
+        medias = [json['media_urls']];
+      }
+    }
+
+    return ContentModel(
+      id: json['id']?.toString() ?? '',
+      contentType: json['content_type'] ?? 'POST',
+      title: json['title'] ?? '',
+      description: json['description'] ?? '',
+      mediaUrls: medias,
+      thumbnailUrl: json['thumbnail_url'],
+      church: ChurchInfo.fromJson(json['church'] ?? {}),
+      author: AuthorInfo(
+        id: json['author_id']?.toString() ?? '',
+        name: json['author_name'] ?? 'Inconnu',
+        avatarUrl: json['author_picture'] ?? '',
+      ),
+      likesCount: json['likes_count'] ?? 0,
+      commentsCount: json['comments_count'] ?? 0,
+      viewsCount: json['views_count'] ?? 0,
+      createdAt: json['created_at'] != null 
+          ? DateTime.tryParse(json['created_at']) ?? DateTime.now()
+          : DateTime.now(),
+      isLiked: json['is_liked'] ?? false,
+      isBookmarked: json['is_bookmarked'] ?? false,
+      eventDate: json['event_date'] != null ? DateTime.tryParse(json['event_date']) : null,
+      location: json['event_location'],
+      price: json['event_price'] != null ? double.tryParse(json['event_price'].toString()) : null,
+    );
+  }
+
   // Mock data generator
   static List<ContentModel> getMockData() {
     return [
@@ -205,6 +242,14 @@ class ChurchInfo {
     required this.name,
     required this.logoUrl,
   });
+
+  factory ChurchInfo.fromJson(Map<String, dynamic> json) {
+    return ChurchInfo(
+      id: json['id']?.toString() ?? '',
+      name: json['title'] ?? 'Église Inconnue',
+      logoUrl: json['logo_url'] ?? 'https://ui-avatars.com/api/?name=Church&background=6366f1&color=fff',
+    );
+  }
 }
 
 class AuthorInfo {
@@ -235,6 +280,23 @@ class CommentModel {
     this.likesCount = 0,
     this.isLiked = false,
   });
+
+  factory CommentModel.fromJson(Map<String, dynamic> json) {
+    return CommentModel(
+      id: json['id']?.toString() ?? '',
+      author: AuthorInfo(
+        id: json['user_id']?.toString() ?? '',
+        name: json['user_name'] ?? 'Inconnu',
+        avatarUrl: json['user_picture'] ?? 'https://ui-avatars.com/api/?name=User',
+      ),
+      content: json['content'] ?? '',
+      createdAt: json['created_at'] != null 
+          ? DateTime.tryParse(json['created_at']) ?? DateTime.now()
+          : DateTime.now(),
+      likesCount: json['likes_count'] ?? 0,
+      isLiked: json['is_liked'] ?? false,
+    );
+  }
 
   static List<CommentModel> getMockComments() {
     return [

@@ -1,12 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/models/content_model.dart';
+import '../../../data/repositories/content_repository.dart';
+import '../../../data/services/storage_service.dart';
 
 class ContentController extends GetxController {
-  // Observable lists
-  final contents = <ContentModel>[].obs;
+  final ContentRepository _contentRepo = ContentRepository();
+  final StorageService _storage = Get.find<StorageService>();
+
+  // Content data
+  final RxList<ContentModel> contents = <ContentModel>[].obs;
+  final Rx<ContentModel?> selectedContent = Rx<ContentModel?>(null);
+  final RxList<CommentModel> comments = <CommentModel>[].obs;
+  final RxList<Map<String, dynamic>> categories = <Map<String, dynamic>>[].obs;
+
+  // Loading states
   final isLoading = false.obs;
   final isLoadingMore = false.obs;
+  final isLoadingComments = false.obs;
   final hasMore = true.obs;
 
   // Scroll controller for infinite scroll
@@ -14,12 +25,17 @@ class ContentController extends GetxController {
 
   // Pagination
   int _currentPage = 1;
-  final int _pageSize = 10;
+
+  // Current filter
+  final RxString currentFilter = ''.obs;
+
+  String? get currentChurchId => _storage.getCurrentChurchId();
 
   @override
   void onInit() {
     super.onInit();
     loadContents();
+    loadCategories();
     _setupInfiniteScroll();
   }
 
@@ -29,8 +45,8 @@ class ContentController extends GetxController {
     super.onClose();
   }
 
-  /// Load initial contents
-  Future<void> loadContents({bool refresh = false}) async {
+  /// Load contents from API
+  Future<void> loadContents({bool refresh = false, String? type}) async {
     if (refresh) {
       _currentPage = 1;
       hasMore.value = true;
@@ -38,24 +54,29 @@ class ContentController extends GetxController {
 
     try {
       isLoading.value = true;
-
-      // Simulate API call
-      await Future.delayed(const Duration(seconds: 1));
-
-      // Get mock data
-      final mockData = ContentModel.getMockData();
-
-      if (refresh) {
-        contents.value = mockData;
-      } else {
-        contents.addAll(mockData);
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Erreur',
-        'Impossible de charger le contenu',
-        snackPosition: SnackPosition.BOTTOM,
+      final data = await _contentRepo.listContents(
+        page: _currentPage,
+        type: type ?? (currentFilter.value.isNotEmpty ? currentFilter.value : null),
       );
+
+      final results = _extractResults(data);
+
+      if (refresh || _currentPage == 1) {
+        contents.value = results;
+      } else {
+        contents.addAll(results);
+      }
+
+      hasMore.value = data['next'] != null;
+    } catch (e) {
+      debugPrint('Error loading contents: $e');
+      if (_currentPage == 1) {
+        Get.snackbar(
+          'Erreur',
+          'Impossible de charger le contenu',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } finally {
       isLoading.value = false;
     }
@@ -68,51 +89,112 @@ class ContentController extends GetxController {
     try {
       isLoadingMore.value = true;
       _currentPage++;
-
-      // Simulate API call
-      await Future.delayed(const Duration(seconds: 1));
-
-      // For demo, we'll reuse mock data with different IDs
-      final mockData = ContentModel.getMockData();
-      final newContents = mockData.map((content) {
-        return ContentModel(
-          id: '${content.id}_page$_currentPage',
-          contentType: content.contentType,
-          title: content.title,
-          description: content.description,
-          mediaUrls: content.mediaUrls,
-          thumbnailUrl: content.thumbnailUrl,
-          church: content.church,
-          author: content.author,
-          likesCount: content.likesCount,
-          commentsCount: content.commentsCount,
-          viewsCount: content.viewsCount,
-          createdAt: content.createdAt,
-          isLiked: content.isLiked,
-          eventDate: content.eventDate,
-          location: content.location,
-          price: content.price,
-        );
-      }).toList();
-
-      contents.addAll(newContents);
-
-      // For demo, stop after 3 pages
-      if (_currentPage >= 3) {
-        hasMore.value = false;
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Erreur',
-        'Impossible de charger plus de contenu',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      await loadContents();
     } finally {
       isLoadingMore.value = false;
     }
   }
 
-  /// Setup infinite scroll listener
+  /// Filter by content type
+  void filterByType(String type) {
+    currentFilter.value = type;
+    loadContents(refresh: true, type: type);
+  }
+
+  /// Clear filter
+  void clearFilter() {
+    currentFilter.value = '';
+    loadContents(refresh: true);
+  }
+
+  /// Load content detail
+  Future<void> loadContentDetail(String contentId) async {
+    try {
+      isLoading.value = true;
+      final data = await _contentRepo.getContentDetail(contentId);
+      selectedContent.value = ContentModel.fromJson(data);
+      // Record view
+      await _contentRepo.viewContent(contentId);
+    } catch (e) {
+      debugPrint('Error loading content detail: $e');
+      Get.snackbar('Erreur', 'Impossible de charger le contenu',
+          snackPosition: SnackPosition.BOTTOM);
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Toggle like on content
+  Future<void> toggleLike(String contentId) async {
+    try {
+      final result = await _contentRepo.toggleLike(contentId);
+
+      // Update in list
+      final index = contents.indexWhere((c) => c.id == contentId);
+      if (index != -1) {
+        final item = contents[index];
+        contents[index] = item.copyWith(
+          isLiked: result['liked'] ?? !item.isLiked,
+        );
+      }
+
+      // Update selected content
+      if (selectedContent.value != null &&
+          selectedContent.value!.id == contentId) {
+        selectedContent.value = selectedContent.value!.copyWith(
+          isLiked: result['liked'] ?? !selectedContent.value!.isLiked,
+        );
+      }
+    } catch (e) {
+      debugPrint('Error toggling like: $e');
+    }
+  }
+
+  /// Load comments for content
+  Future<void> loadComments(String contentId, {bool refresh = false}) async {
+    try {
+      isLoadingComments.value = true;
+      final data = await _contentRepo.listComments(contentId);
+      comments.value = _extractComments(data as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Error loading comments: $e');
+    } finally {
+      isLoadingComments.value = false;
+    }
+  }
+
+  /// Add a comment
+  Future<void> addComment(String contentId, String text) async {
+    try {
+      final result = await _contentRepo.addComment(contentId, text);
+      final newComment = CommentModel.fromJson(result);
+      comments.insert(0, newComment);
+
+      // Update comment count in list
+      final index = contents.indexWhere((c) => c.id == contentId);
+      if (index != -1) {
+        final item = contents[index];
+        contents[index] = item.copyWith(
+          commentsCount: item.commentsCount + 1,
+        );
+      }
+    } catch (e) {
+      debugPrint('Error adding comment: $e');
+      Get.snackbar('Erreur', 'Impossible d\'ajouter le commentaire',
+          snackPosition: SnackPosition.BOTTOM);
+    }
+  }
+
+  /// Load categories
+  Future<void> loadCategories() async {
+    try {
+      categories.value = await _contentRepo.listCategories();
+    } catch (e) {
+      debugPrint('Error loading categories: $e');
+    }
+  }
+
+  /// Setup infinite scroll
   void _setupInfiniteScroll() {
     scrollController.addListener(() {
       if (scrollController.position.pixels >=
@@ -122,96 +204,24 @@ class ContentController extends GetxController {
     });
   }
 
-  /// Toggle like on content
-  void toggleLike(String contentId) {
-    final index = contents.indexWhere((c) => c.id == contentId);
-    if (index != -1) {
-      final content = contents[index];
-      contents[index] = content.copyWith(
-        isLiked: !content.isLiked,
-        likesCount: content.isLiked
-            ? content.likesCount - 1
-            : content.likesCount + 1,
-      );
+  /// Extract results from API response
+  List<ContentModel> _extractResults(Map<String, dynamic> data) {
+    if (data.containsKey('results')) {
+      final list = (data['results'] as List).cast<Map<String, dynamic>>();
+      return list.map((e) => ContentModel.fromJson(e)).toList();
     }
+    return [ContentModel.fromJson(data)];
   }
 
-  /// Toggle bookmark on content
-  void toggleBookmark(String contentId) {
-    final index = contents.indexWhere((c) => c.id == contentId);
-    if (index != -1) {
-      final content = contents[index];
-      contents[index] = content.copyWith(
-        isBookmarked: !content.isBookmarked,
-      );
-
-      Get.snackbar(
-        'Succès',
-        content.isBookmarked
-            ? 'Retiré des favoris'
-            : 'Ajouté aux favoris',
-        snackPosition: SnackPosition.BOTTOM,
-        duration: const Duration(seconds: 2),
-      );
+  /// Extract comments from API response
+  List<CommentModel> _extractComments(Map<String, dynamic> data) {
+    if (data.containsKey('results')) {
+      final list = (data['results'] as List).cast<Map<String, dynamic>>();
+      return list.map((e) => CommentModel.fromJson(e)).toList();
     }
-  }
-
-  /// Show comment section
-  void showComments(String contentId) {
-    final content = contents.firstWhere((c) => c.id == contentId);
-
-    Get.bottomSheet(
-      Container(
-        height: Get.height * 0.8,
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          children: [
-            // Will be implemented with CommentSection widget
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Commentaires - À implémenter'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      isScrollControlled: true,
-    );
-  }
-
-  /// Share content
-  void shareContent(String contentId) {
-    // Simulate sharing
-    Get.snackbar(
-      'Partage',
-      'Fonctionnalité de partage - À implémenter',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
-    );
-  }
-
-  /// Add comment to content
-  void addComment(String contentId, String commentText) {
-    final index = contents.indexWhere((c) => c.id == contentId);
-    if (index != -1) {
-      final content = contents[index];
-      contents[index] = content.copyWith(
-        commentsCount: content.commentsCount + 1,
-      );
+    if (data is List) {
+      return (data as List).cast<Map<String, dynamic>>().map((e) => CommentModel.fromJson(e)).toList();
     }
-  }
-
-  /// Like a comment
-  void likeComment(String commentId) {
-    // Simulate comment like
-    Get.snackbar(
-      'Succès',
-      'Commentaire aimé!',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 1),
-    );
+    return [CommentModel.fromJson(data)];
   }
 }

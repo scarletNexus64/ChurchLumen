@@ -208,12 +208,45 @@ class HomeView extends GetView<HomeController> {
           // Feed
           SliverPadding(
             padding: const EdgeInsets.only(top: 8),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _buildFeedPost(index),
-                childCount: 10,
-              ),
-            ),
+            sliver: Obx(() {
+              if (controller.isLoading.value && controller.feedContents.isEmpty) {
+                return const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              if (controller.feedContents.isEmpty) {
+                return const SliverFillRemaining(
+                  child: Center(
+                    child: Text(
+                      'Aucun contenu disponible',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                );
+              }
+
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (index == controller.feedContents.length) {
+                      if (controller.hasMoreFeed.value) {
+                        controller.loadMoreFeed();
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16.0),
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }
+                    return _buildFeedPost(index);
+                  },
+                  childCount: controller.feedContents.length + 1,
+                ),
+              );
+            }),
           ),
         ],
       ),
@@ -221,62 +254,45 @@ class HomeView extends GetView<HomeController> {
   }
 
   Widget _buildFeedPost(int index) {
-    final postTypes = [
-      PostType.announcement,
-      PostType.event,
-      PostType.testimony,
-      PostType.music
-    ];
-    final postType = postTypes[index % postTypes.length];
+    if (index >= controller.feedContents.length) return const SizedBox.shrink();
+    
+    final item = controller.feedContents[index];
+    final String typeStr = item.contentType;
+    
+    PostType postType = PostType.announcement;
+    if (typeStr == 'EVENT') postType = PostType.event;
+    if (typeStr == 'AUDIO') postType = PostType.music;
+    if (typeStr == 'TESTIMONY') postType = PostType.testimony;
+
+    final String authorName = item.author.name;
+    final String? authorImage = item.author.avatarUrl;
+    final String contentText = item.description.isNotEmpty ? item.description : item.title;
+    final String? imageUrl = item.thumbnailUrl ?? (item.mediaUrls.isNotEmpty ? item.mediaUrls[0] : null);
+    
+    final int likes = item.likesCount;
+    final int comments = item.commentsCount;
+    final int shares = item.viewsCount;
+    final bool isLiked = item.isLiked;
+    final String id = item.id;
 
     return FeedPostWidget(
-      authorName: _getPostAuthor(postType),
-      timeAgo: _getPostTime(index),
-      content: _getPostContent(postType),
+      authorName: authorName,
+      authorImageUrl: authorImage,
+      timeAgo: 'Récemment', // Could be formatted from item.createdAt
+      content: contentText,
       postType: postType,
-      imageUrl:
-          (postType == PostType.event || postType == PostType.music) ? '' : null,
-      likesCount: 24,
-      commentsCount: 5,
-      sharesCount: 12,
-      isLiked: false,
+      imageUrl: imageUrl,
+      likesCount: likes,
+      commentsCount: comments,
+      sharesCount: shares,
+      isLiked: isLiked,
       isBookmarked: false,
-      onLike: () => controller.likePost(index),
-      onComment: () => controller.commentOnPost(index),
-      onShare: () => controller.sharePost(index),
-      onBookmark: () => controller.bookmarkPost(index),
+      onLike: () => controller.likePost(id),
+      onComment: () {}, // TODO: Navigate to comments
+      onShare: () {},
+      onBookmark: () {},
       onMoreOptions: () {},
     );
   }
-
-  String _getPostAuthor(PostType type) {
-    switch (type) {
-      case PostType.event:
-        return 'Commission Jeunesse';
-      case PostType.testimony:
-        return 'Marie Dupont';
-      case PostType.music:
-        return 'Artiste Gospel';
-      default:
-        return 'Église ChristLumen';
-    }
-  }
-
-  String _getPostTime(int index) {
-    final times = ['Il y a 5 min', 'Il y a 1h', 'Il y a 3h', 'Il y a 1 jour'];
-    return times[index % times.length];
-  }
-
-  String _getPostContent(PostType type) {
-    switch (type) {
-      case PostType.event:
-        return 'Rejoignez-nous ce vendredi pour notre soirée de louange spéciale ! Une nuit de culte inoubliable avec des chants, des prières et la présence de Dieu. 🙏✨';
-      case PostType.testimony:
-        return 'Je veux partager avec vous comment Dieu a transformé ma vie. Il y a un an, j\'étais perdue, mais aujourd\'hui je suis sauvée et bénie. Gloire à Dieu ! 🙌';
-      case PostType.music:
-        return 'Nouveau single disponible maintenant ! "Ton amour me suffit" - Un chant de louange puissant pour élever votre esprit. 🎵🎶';
-      default:
-        return 'Rappel : Culte de dimanche à 10h. Venez nombreux pour adorer ensemble et recevoir la Parole de Dieu. Que Dieu vous bénisse ! ⛪';
-    }
-  }
 }
+

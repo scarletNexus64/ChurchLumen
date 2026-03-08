@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../core/values/app_strings.dart';
-import '../../../data/services/api_service.dart';
+import '../../../data/models/user_model.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../../data/services/storage_service.dart';
 import '../../../routes/app_routes.dart';
 
 class AuthController extends GetxController {
-  final ApiService _apiService = Get.find<ApiService>();
+  final AuthRepository _authRepo = AuthRepository();
   final StorageService _storage = Get.find<StorageService>();
 
   // Text controllers
@@ -19,8 +19,8 @@ class AuthController extends GetxController {
   final otpSent = false.obs;
   final selectedCountryCode = '+243'.obs;
 
-  // For development - simulate OTP
-  final generatedOtp = ''.obs;
+  // Current user
+  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
 
   @override
   void onClose() {
@@ -29,102 +29,64 @@ class AuthController extends GetxController {
     super.onClose();
   }
 
-  /// Send OTP to phone number
+  /// Send OTP to phone number via backend API
   Future<void> sendOtp() async {
     final phone = phoneController.text.trim();
 
     if (phone.isEmpty) {
-      Get.snackbar(
-        'Erreur',
-        'Veuillez entrer votre numéro de téléphone',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
-        colorText: Colors.white,
-      );
+      _showError('Veuillez entrer votre numéro de téléphone');
       return;
     }
+
+    final fullPhone = '${selectedCountryCode.value}$phone';
 
     try {
       isLoading.value = true;
 
-      // Simulate OTP sending (for development)
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Generate random 6-digit OTP
-      generatedOtp.value = (100000 + (DateTime.now().millisecond * 999)).toString().substring(0, 6);
+      await _authRepo.sendOtp(fullPhone);
 
       otpSent.value = true;
 
       Get.snackbar(
         'Succès',
-        'Code OTP envoyé: ${generatedOtp.value}',
+        'Code OTP envoyé sur votre WhatsApp',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Get.theme.colorScheme.primary,
         colorText: Colors.white,
-        duration: const Duration(seconds: 5),
+        duration: const Duration(seconds: 3),
       );
 
-      final fullPhone = '${selectedCountryCode.value}$phone';
       Get.toNamed(AppRoutes.verifyOtp, arguments: fullPhone);
-
-      // TODO: Replace with actual API call when backend is ready
-      /*
-      final response = await _apiService.post(
-        '/auth/send-otp/',
-        data: {'phone_number': '${selectedCountryCode.value}$phone'},
-      );
-
-      if (response.statusCode == 200) {
-        otpSent.value = true;
-        Get.snackbar(
-          AppStrings.success,
-          AppStrings.otpSent,
-          snackPosition: SnackPosition.BOTTOM,
-        );
-        Get.toNamed(AppRoutes.verifyOtp, arguments: fullPhone);
-      }
-      */
     } catch (e) {
-      Get.snackbar(
-        'Erreur',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
-        colorText: Colors.white,
-      );
+      _showError(e.toString());
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// Verify OTP and authenticate
+  /// Verify OTP and authenticate user
   Future<void> verifyOtp(String phone) async {
     final otp = otpController.text.trim();
 
     if (otp.isEmpty || otp.length != 6) {
-      Get.snackbar(
-        'Erreur',
-        'Veuillez entrer le code à 6 chiffres',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
-        colorText: Colors.white,
-      );
+      _showError('Veuillez entrer le code à 6 chiffres');
       return;
     }
 
     try {
       isLoading.value = true;
 
-      // Simulate OTP verification (for development)
-      await Future.delayed(const Duration(seconds: 2));
+      final response = await _authRepo.verifyOtp(phone, otp);
 
-      // Skip OTP verification for UI/UX testing - accept any 6-digit code
-      // Check if OTP matches
-      // if (otp == generatedOtp.value) {
-        // Save mock tokens
-        await _storage.saveToken('mock_access_token_${DateTime.now().millisecondsSinceEpoch}');
-        await _storage.saveRefreshToken('mock_refresh_token');
-        await _storage.saveUserId('user_${phone}');
+      if (response['success'] == true) {
+        // Save JWT tokens securely
+        await _storage.saveToken(response['access']);
+        await _storage.saveRefreshToken(response['refresh']);
+
+        // Save user data
+        final user = UserModel.fromJson(response['user']);
+        currentUser.value = user;
+        await _storage.saveUserId(user.id);
 
         Get.snackbar(
           'Succès',
@@ -134,54 +96,54 @@ class AuthController extends GetxController {
           colorText: Colors.white,
         );
 
-        // Navigate to church setup (Step 1 of onboarding)
-        Get.offAllNamed(AppRoutes.churchSetup);
-      // } else {
-      //   Get.snackbar(
-      //     'Erreur',
-      //     'Code OTP incorrect',
-      //     snackPosition: SnackPosition.BOTTOM,
-      //     backgroundColor: Get.theme.colorScheme.error,
-      //     colorText: Colors.white,
-      //   );
-      // }
+        final isNewUser = response['is_new_user'] == true;
 
-      // TODO: Replace with actual API call when backend is ready
-      /*
-      final response = await _apiService.post(
-        '/auth/verify-otp/',
-        data: {
-          'phone_number': phone,
-          'otp': otp,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = response.data;
-
-        // Save tokens
-        await _storage.saveToken(data['access']);
-        await _storage.saveRefreshToken(data['refresh']);
-        await _storage.saveUserId(data['user']['id']);
-
-        Get.snackbar(
-          AppStrings.success,
-          AppStrings.otpVerified,
-          snackPosition: SnackPosition.BOTTOM,
-        );
-
-        // Navigate to home
-        Get.offAllNamed(AppRoutes.home);
+        if (isNewUser || user.currentChurch == null) {
+          // New user or no church → go to church setup
+          Get.offAllNamed(AppRoutes.churchSetup);
+        } else {
+          // Existing user with church → go to home
+          if (user.currentChurch != null) {
+            await _storage.saveCurrentChurchId(user.currentChurch!.id);
+          }
+          Get.offAllNamed(AppRoutes.home);
+        }
       }
-      */
     } catch (e) {
+      _showError(e.toString());
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Load current user profile
+  Future<void> loadCurrentUser() async {
+    try {
+      currentUser.value = await _authRepo.getCurrentUser();
+      if (currentUser.value?.currentChurch != null) {
+        await _storage.saveCurrentChurchId(currentUser.value!.currentChurch!.id);
+      }
+    } catch (e) {
+      debugPrint('Error loading user: $e');
+    }
+  }
+
+  /// Update user profile
+  Future<bool> updateProfile(Map<String, dynamic> data) async {
+    try {
+      isLoading.value = true;
+      currentUser.value = await _authRepo.updateProfile(data);
       Get.snackbar(
-        'Erreur',
-        e.toString(),
+        'Succès',
+        'Profil mis à jour',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
+        backgroundColor: Colors.green,
         colorText: Colors.white,
       );
+      return true;
+    } catch (e) {
+      _showError(e.toString());
+      return false;
     } finally {
       isLoading.value = false;
     }
@@ -190,6 +152,23 @@ class AuthController extends GetxController {
   /// Logout
   Future<void> logout() async {
     await _storage.clearAll();
+    currentUser.value = null;
     Get.offAllNamed(AppRoutes.login);
+  }
+
+  /// Check if user is authenticated
+  Future<bool> checkAuth() async {
+    return await _storage.isAuthenticated();
+  }
+
+  /// Show error snackbar
+  void _showError(String message) {
+    Get.snackbar(
+      'Erreur',
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Get.theme.colorScheme.error,
+      colorText: Colors.white,
+    );
   }
 }

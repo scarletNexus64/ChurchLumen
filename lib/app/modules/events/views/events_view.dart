@@ -125,12 +125,34 @@ class EventsView extends GetView<EventsController> {
           // Events List
           SliverPadding(
             padding: const EdgeInsets.all(16),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _buildEventCard(index),
-                childCount: 8,
-              ),
-            ),
+            sliver: Obx(() {
+              if (controller.isLoading.value && controller.upcomingEvents.isEmpty) {
+                return const SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+                );
+              }
+              if (controller.upcomingEvents.isEmpty) {
+                return const SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: Text('Aucun événement à venir'),
+                    ),
+                  ),
+                );
+              }
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _buildEventCard(index),
+                  childCount: controller.upcomingEvents.length,
+                ),
+              );
+            }),
           ),
         ],
       ),
@@ -217,54 +239,18 @@ class EventsView extends GetView<EventsController> {
   }
 
   Widget _buildEventCard(int index) {
-    final eventTypes = [
-      {
-        'type': 'Culte',
-        'title': 'Culte du dimanche',
-        'date': 'Dim 10 Mars',
-        'time': '10:00 - 13:00',
-        'location': 'Église ChristLumen',
-        'participants': 150,
-        'color': const Color(0xFF8B5CF6),
-        'icon': Icons.church,
-        'ticketPrice': null,
-      },
-      {
-        'type': 'Concert',
-        'title': 'Concert de louange avec Sinach',
-        'date': 'Ven 15 Mars',
-        'time': '19:00 - 22:00',
-        'location': 'Palais des Congrès',
-        'participants': 850,
-        'color': const Color(0xFFEC4899),
-        'icon': Icons.music_note,
-        'ticketPrice': '5000 FCFA',
-      },
-      {
-        'type': 'Conférence',
-        'title': 'Conférence Jeunesse 2026',
-        'date': 'Sam 16 Mars',
-        'time': '14:00 - 18:00',
-        'location': 'Centre de formation',
-        'participants': 250,
-        'color': const Color(0xFF3B82F6),
-        'icon': Icons.groups,
-        'ticketPrice': '2000 FCFA',
-      },
-      {
-        'type': 'Formation',
-        'title': 'École de prière',
-        'date': 'Mer 20 Mars',
-        'time': '18:00 - 20:00',
-        'location': 'Salle annexe',
-        'participants': 45,
-        'color': const Color(0xFF10B981),
-        'icon': Icons.school,
-        'ticketPrice': null,
-      },
-    ];
+    if (index >= controller.upcomingEvents.length) return const SizedBox.shrink();
 
-    final event = eventTypes[index % eventTypes.length];
+    final event = controller.upcomingEvents[index];
+    final String type = 'Événement';
+    final String title = event.title;
+    final String date = event.eventDate != null ? '${event.eventDate!.day}/${event.eventDate!.month}/${event.eventDate!.year}' : 'Date à venir';
+    final String time = event.eventDate != null ? '${event.eventDate!.hour}:${event.eventDate!.minute.toString().padLeft(2, '0')}' : 'Heure à venir';
+    final String location = event.location ?? 'Église ChristLumen';
+    final int participants = event.likesCount; // Mock participants as likesCount for now
+    final Color color = const Color(0xFF6366F1);
+    final IconData icon = Icons.event;
+    final String? ticketPrice = event.price != null ? (event.price == 0 ? 'Gratuit' : '${event.price} FCFA') : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -288,8 +274,8 @@ class EventsView extends GetView<EventsController> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  (event['color'] as Color),
-                  (event['color'] as Color).withValues(alpha: 0.7),
+                  color,
+                  color.withValues(alpha: 0.7),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -302,7 +288,7 @@ class EventsView extends GetView<EventsController> {
               children: [
                 Center(
                   child: Icon(
-                    event['icon'] as IconData,
+                    icon,
                     size: 64,
                     color: Colors.white.withValues(alpha: 0.3),
                   ),
@@ -320,16 +306,16 @@ class EventsView extends GetView<EventsController> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      event['type'] as String,
+                      type,
                       style: TextStyle(
-                        color: event['color'] as Color,
+                        color: color,
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),
                     ),
                   ),
                 ),
-                if (event['ticketPrice'] != null)
+                if (ticketPrice != null)
                   Positioned(
                     top: 12,
                     right: 12,
@@ -343,7 +329,7 @@ class EventsView extends GetView<EventsController> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        event['ticketPrice'] as String,
+                        ticketPrice,
                         style: const TextStyle(
                           color: Color(0xFF1F2937),
                           fontWeight: FontWeight.bold,
@@ -363,7 +349,7 @@ class EventsView extends GetView<EventsController> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  event['title'] as String,
+                  title,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -382,7 +368,7 @@ class EventsView extends GetView<EventsController> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      event['date'] as String,
+                      date,
                       style: const TextStyle(
                         color: Color(0xFF6B7280),
                         fontSize: 14,
@@ -396,7 +382,7 @@ class EventsView extends GetView<EventsController> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      event['time'] as String,
+                      time,
                       style: const TextStyle(
                         color: Color(0xFF6B7280),
                         fontSize: 14,
@@ -415,7 +401,7 @@ class EventsView extends GetView<EventsController> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        event['location'] as String,
+                        location,
                         style: const TextStyle(
                           color: Color(0xFF6B7280),
                           fontSize: 14,
@@ -430,18 +416,18 @@ class EventsView extends GetView<EventsController> {
                     _buildParticipantsAvatars(),
                     const SizedBox(width: 8),
                     Text(
-                      '${event['participants']} participants',
+                      '$participants participants',
                       style: const TextStyle(
                         color: Color(0xFF6B7280),
                         fontSize: 12,
                       ),
                     ),
                     const Spacer(),
-                    if (event['ticketPrice'] != null)
+                    if (ticketPrice != null)
                       ElevatedButton(
                         onPressed: () {},
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: event['color'] as Color,
+                          backgroundColor: color,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -453,9 +439,9 @@ class EventsView extends GetView<EventsController> {
                       OutlinedButton(
                         onPressed: () {},
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: event['color'] as Color,
+                          foregroundColor: color,
                           side: BorderSide(
-                            color: event['color'] as Color,
+                            color: color,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),

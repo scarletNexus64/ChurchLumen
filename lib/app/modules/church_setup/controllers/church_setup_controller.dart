@@ -6,9 +6,16 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import '../../../data/repositories/church_repository.dart';
+import '../../../data/services/storage_service.dart';
 import '../../../routes/app_routes.dart';
 
 class ChurchSetupController extends GetxController {
+  final ChurchRepository _churchRepo = ChurchRepository();
+  final StorageService _storage = Get.find<StorageService>();
+
+  // Mode: create or join
+  final RxBool isCreateMode = true.obs;
   // Form fields
   final churchNameController = TextEditingController();
   final searchController = TextEditingController();
@@ -338,8 +345,8 @@ class ChurchSetupController extends GetxController {
     canContinue.value = isNameValid.value && selectedLocation.value != null;
   }
 
-  // Continue to next step
-  void continueToThemeSelection() {
+  // Continue to next step - CREATE a church via API
+  Future<void> continueToThemeSelection() async {
     if (!canContinue.value) {
       Get.snackbar(
         'Champs requis',
@@ -351,14 +358,99 @@ class ChurchSetupController extends GetxController {
       return;
     }
 
-    // TODO: Save church data to storage or API
-    debugPrint('Church Name: ${churchNameController.text}');
-    debugPrint('Church Location: ${selectedLocation.value}');
-    debugPrint('Church Address: ${selectedAddress.value}');
-    debugPrint('Has Logo: ${selectedLogo.value != null}');
+    try {
+      // Parse city/country from selected address
+      final addressParts = selectedAddress.value.split(',');
+      final city = addressParts.isNotEmpty ? addressParts.first.trim() : '';
+      final country = addressParts.length > 1 ? addressParts.last.trim() : '';
 
-    // Navigate to theme selection (Step 2)
-    Get.toNamed(AppRoutes.themeSelection);
+      final churchData = {
+        'title': churchNameController.text.trim(),
+        'city': city,
+        'country': country,
+        'lang': 'fr',
+        'is_public': true,
+      };
+
+      final church = await _churchRepo.createChurch(churchData);
+
+      // Save the church ID
+      await _storage.saveCurrentChurchId(church.id);
+
+      debugPrint('Church created: ${church.title} (code: ${church.code})');
+
+      Get.snackbar(
+        'Succès',
+        'Église "${church.title}" créée avec succès ! (Code: ${church.code})',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
+      );
+
+      // Navigate to theme selection (Step 2)
+      Get.toNamed(AppRoutes.themeSelection);
+    } catch (e) {
+      debugPrint('Error creating church: $e');
+      Get.snackbar(
+        'Erreur',
+        e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  // Join an existing church by code
+  final joinCodeController = TextEditingController();
+  final RxBool isJoining = false.obs;
+
+  Future<void> joinChurchByCode() async {
+    final codeText = joinCodeController.text.trim();
+    if (codeText.isEmpty) {
+      Get.snackbar('Erreur', 'Veuillez entrer le code de l\'église',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white);
+      return;
+    }
+
+    final code = int.tryParse(codeText);
+    if (code == null) {
+      Get.snackbar('Erreur', 'Code invalide',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white);
+      return;
+    }
+
+    try {
+      isJoining.value = true;
+      await _churchRepo.joinChurch(code);
+
+      Get.snackbar(
+        'Succès',
+        'Vous avez rejoint l\'église !',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
+
+      // Go to home
+      Get.offAllNamed(AppRoutes.home);
+    } catch (e) {
+      Get.snackbar('Erreur', e.toString(),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white);
+    } finally {
+      isJoining.value = false;
+    }
+  }
+
+  void toggleMode() {
+    isCreateMode.value = !isCreateMode.value;
   }
 }
 
