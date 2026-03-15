@@ -5,8 +5,8 @@ import '../controllers/music_controller.dart';
 class MusicBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<MusicController>(
-      () => MusicController(),
-    );
+    if (!Get.isRegistered<MusicController>()) {
+      Get.lazyPut<MusicController>(() => MusicController());
+    }
   }
 }

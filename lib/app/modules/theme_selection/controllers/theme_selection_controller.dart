@@ -103,7 +103,9 @@ class ThemeSelectionController extends GetxController {
     isDarkMode.value = themeMode == 'dark';
 
     // Load saved colors if any
-    final savedPrimaryColorName = _storageService.getString('primary_color_name');
+    final savedPrimaryColorName = _storageService.getString(
+      'primary_color_name',
+    );
     if (savedPrimaryColorName != null) {
       final colorOption = primaryColors.firstWhereOrNull(
         (c) => c.name == savedPrimaryColorName,
@@ -113,7 +115,9 @@ class ThemeSelectionController extends GetxController {
       }
     }
 
-    final savedSecondaryColorName = _storageService.getString('secondary_color_name');
+    final savedSecondaryColorName = _storageService.getString(
+      'secondary_color_name',
+    );
     if (savedSecondaryColorName != null) {
       final colorOption = secondaryColors.firstWhereOrNull(
         (c) => c.name == savedSecondaryColorName,
@@ -145,12 +149,24 @@ class ThemeSelectionController extends GetxController {
     await _storageService.saveThemeMode(isDarkMode.value ? 'dark' : 'light');
 
     // Save color preferences
-    await _storageService.saveString('primary_color_name', selectedPrimaryColor.value.name);
-    await _storageService.saveString('secondary_color_name', selectedSecondaryColor.value.name);
+    await _storageService.saveString(
+      'primary_color_name',
+      selectedPrimaryColor.value.name,
+    );
+    await _storageService.saveString(
+      'secondary_color_name',
+      selectedSecondaryColor.value.name,
+    );
 
     // Save primary color value
-    await _storageService.saveInt('primary_color', selectedPrimaryColor.value.color.value);
-    await _storageService.saveInt('secondary_color', selectedSecondaryColor.value.color.value);
+    await _storageService.saveInt(
+      'primary_color',
+      selectedPrimaryColor.value.color.toARGB32(),
+    );
+    await _storageService.saveInt(
+      'secondary_color',
+      selectedSecondaryColor.value.color.toARGB32(),
+    );
 
     // Mark theme selection as completed
     await _storageService.saveBool('has_selected_theme', true);
@@ -158,14 +174,18 @@ class ThemeSelectionController extends GetxController {
     // Update global theme controller
     try {
       final themeController = Get.find<ThemeController>();
-      await themeController.updatePrimaryColor(selectedPrimaryColor.value.color);
-      await themeController.updateSecondaryColor(selectedSecondaryColor.value.color);
+      await themeController.updatePrimaryColor(
+        selectedPrimaryColor.value.color,
+      );
+      await themeController.updateSecondaryColor(
+        selectedSecondaryColor.value.color,
+      );
       if (isDarkMode.value != themeController.isDarkMode) {
         await themeController.toggleDarkMode();
       }
     } catch (e) {
       // Theme controller might not be initialized yet
-      print('Theme controller not found: $e');
+      debugPrint('Theme controller not found: $e');
     }
 
     // Navigate to pricing plans (Step 3)

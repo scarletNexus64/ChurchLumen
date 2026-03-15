@@ -60,8 +60,19 @@ class AppValues {
   static const String keyRefreshToken = 'refresh_token';
   static const String keyUserId = 'user_id';
   static const String keyCurrentChurch = 'current_church';
+  static const String keyCurrentUser = 'current_user';
   static const String keyLanguage = 'language';
   static const String keyThemeMode = 'theme_mode';
+  static const String keyCachePrefix = 'cache.';
+
+  // Cache Keys
+  static const String cacheHomeFeed = 'home_feed';
+  static const String cacheHomeTrending = 'home_trending';
+  static const String cacheHomeStories = 'home_stories';
+  static const String cacheContentList = 'content_list';
+  static const String cacheContentCategories = 'content_categories';
+  static const String cacheChatRooms = 'chat_rooms';
+  static const String cacheChatMessages = 'chat_messages';
 
   // Content Types
   static const String contentTypeArticle = 'ARTICLE';

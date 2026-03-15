@@ -14,6 +14,8 @@ class TestimonyModel {
   final String status; // PENDING, APPROVED, REJECTED
   final bool isPublic;
   final int viewsCount;
+  final int likesCount;
+  final bool userLiked;
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? approvedAt;
@@ -36,6 +38,8 @@ class TestimonyModel {
     this.status = 'PENDING',
     this.isPublic = true,
     this.viewsCount = 0,
+    this.likesCount = 0,
+    this.userLiked = false,
     required this.createdAt,
     this.updatedAt,
     this.approvedAt,
@@ -60,6 +64,8 @@ class TestimonyModel {
       status: json['status'] ?? 'PENDING',
       isPublic: json['is_public'] ?? true,
       viewsCount: json['views_count'] ?? 0,
+      likesCount: json['likes_count'] ?? 0,
+      userLiked: json['user_liked'] == true,
       createdAt: DateTime.parse(
           json['created_at'] ?? DateTime.now().toIso8601String()),
       updatedAt: json['updated_at'] != null
@@ -88,4 +94,34 @@ class TestimonyModel {
   bool get isPending => status == 'PENDING';
   bool get isApproved => status == 'APPROVED';
   bool get isRejected => status == 'REJECTED';
+
+  TestimonyModel copyWith({
+    int? likesCount,
+    bool? userLiked,
+  }) {
+    return TestimonyModel(
+      id: id,
+      churchId: churchId,
+      churchTitle: churchTitle,
+      userId: userId,
+      userName: userName,
+      userPicture: userPicture,
+      type: type,
+      title: title,
+      textContent: textContent,
+      audioUrl: audioUrl,
+      duration: duration,
+      status: status,
+      isPublic: isPublic,
+      viewsCount: viewsCount,
+      likesCount: likesCount ?? this.likesCount,
+      userLiked: userLiked ?? this.userLiked,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      approvedAt: approvedAt,
+      approvedBy: approvedBy,
+      approvedByName: approvedByName,
+      rejectionReason: rejectionReason,
+    );
+  }
 }

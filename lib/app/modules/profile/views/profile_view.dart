@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../data/models/notification_preferences_model.dart';
 import '../controllers/profile_controller.dart';
 
 class ProfileView extends GetView<ProfileController> {
@@ -9,426 +12,313 @@ class ProfileView extends GetView<ProfileController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
-      body: CustomScrollView(
-        slivers: [
-          // User Info Card
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
-              child: Stack(
-                clipBehavior: Clip.none,
+      appBar: AppBar(
+        title: const Text('Profil'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: Obx(() {
+        if (controller.isLoading.value && controller.user.value == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final user = controller.user.value;
+        if (user == null) {
+          return const Center(child: Text('Impossible de charger le profil'));
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        // Avatar
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFF6366F1),
-                              width: 4,
-                            ),
-                            color: const Color(0xFFF3F4F6),
-                          ),
-                          child: const Icon(
-                            Icons.person,
-                            size: 50,
-                            color: Color(0xFF6366F1),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Name
-                        const Text(
-                          'Jean Dupont',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-
-                        // Email
-                        const Text(
-                          'jean.dupont@email.com',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF6B7280),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Stats
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  Row(
+                    children: [
+                      Obx(() {
+                        final selectedImagePath =
+                            controller.selectedImagePath.value;
+                        final remoteImage = user.pictureUrl;
+                        final ImageProvider<Object>? avatarImage =
+                            selectedImagePath != null
+                                ? FileImage(File(selectedImagePath))
+                                : (remoteImage != null && remoteImage.isNotEmpty
+                                    ? NetworkImage(remoteImage)
+                                    : null);
+                        return CircleAvatar(
+                          radius: 30,
+                          backgroundColor: const Color(0xFFEEF2FF),
+                          backgroundImage: avatarImage,
+                          child: selectedImagePath == null &&
+                                  (remoteImage == null || remoteImage.isEmpty)
+                              ? const Icon(
+                                  Icons.person,
+                                  color: Color(0xFF6366F1),
+                                )
+                              : null,
+                        );
+                      }),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildStatItem('Groupes', '5'),
-                            Container(
-                              width: 1,
-                              height: 40,
-                              color: const Color(0xFFE5E7EB),
+                            Text(
+                              user.name.isEmpty ? 'Utilisateur' : user.name,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                            _buildStatItem('Événements', '12'),
-                            Container(
-                              width: 1,
-                              height: 40,
-                              color: const Color(0xFFE5E7EB),
+                            Text(
+                              user.phoneNumber,
+                              style: const TextStyle(color: Color(0xFF6B7280)),
                             ),
-                            _buildStatItem('Dons', '8'),
+                            Text(
+                              controller.roleDisplay,
+                              style: const TextStyle(
+                                color: Color(0xFF6366F1),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  // Settings Button
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.settings),
-                      color: const Color(0xFF6B7280),
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFFF9FAFB),
                       ),
-                    ),
+                      if (controller.isMyProfile.value)
+                        TextButton.icon(
+                          onPressed: controller.pickProfileImage,
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: const Text('Photo'),
+                        ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ),
-
-          // Sections
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Column(
-                children: [
-                  // Mon Église Section
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Mon Église',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildMenuItem(
-                                icon: Icons.church,
-                                title: 'Église ChristLumen',
-                                subtitle: 'Église active',
-                                trailing: const Icon(
-                                  Icons.check_circle,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.group,
-                                title: 'Mes commissions',
-                                subtitle: '3 commissions',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.groups,
-                                title: 'Mes groupes',
-                                subtitle: '2 groupes de prière',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+            const SizedBox(height: 16),
+            _buildInput(
+              'Nom',
+              controller.nameController,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              'Email',
+              controller.emailController,
+              keyboardType: TextInputType.emailAddress,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              'Ville',
+              controller.cityController,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              'Pays',
+              controller.countryController,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              'Adresse',
+              controller.addressController,
+              maxLines: 2,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            const SizedBox(height: 12),
+            _buildInput(
+              'URL photo (optionnel)',
+              controller.pictureUrlController,
+              readOnly: !controller.isMyProfile.value,
+            ),
+            if (controller.isMyProfile.value) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 48,
+                child: Obx(
+                  () => ElevatedButton(
+                    onPressed: controller.isSaving.value
+                        ? null
+                        : controller.saveProfile,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
                     ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Activités Section
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Mes Activités',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildMenuItem(
-                                icon: Icons.event,
-                                title: 'Mes événements',
-                                subtitle: '12 événements',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.volunteer_activism,
-                                title: 'Historique des dons',
-                                subtitle: '8 contributions',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.bookmark,
-                                title: 'Contenus sauvegardés',
-                                subtitle: '24 éléments',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.music_note,
-                                title: 'Ma bibliothèque musicale',
-                                subtitle: '45 titres',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Paramètres Section
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Paramètres',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildMenuItem(
-                                icon: Icons.person_outline,
-                                title: 'Modifier le profil',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.notifications_outlined,
-                                title: 'Notifications',
-                                trailing: Switch(
-                                  value: true,
-                                  onChanged: (value) {},
-                                  activeTrackColor: const Color(0xFF6366F1),
-                                ),
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.security,
-                                title: 'Confidentialité et sécurité',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.language,
-                                title: 'Langue',
-                                subtitle: 'Français',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.help_outline,
-                                title: 'Aide et support',
-                              ),
-                              const Divider(height: 1),
-                              _buildMenuItem(
-                                icon: Icons.info_outline,
-                                title: 'À propos',
-                                subtitle: 'Version 1.0.0',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Logout Button
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {},
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.logout,
-                                  color: Colors.red[600],
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  'Se déconnecter',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.red[600],
-                                  ),
-                                ),
-                              ],
+                    child: controller.isSaving.value
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
                             ),
+                          )
+                        : const Text(
+                            'Enregistrer',
+                            style: TextStyle(color: Colors.white),
                           ),
-                        ),
-                      ),
-                    ),
                   ),
-
-                  const SizedBox(height: 100),
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
-      ),
+              const SizedBox(height: 16),
+              _buildNotificationPreferencesCard(
+                controller.notificationPreferences.value,
+                controller.isSavingNotificationPreferences.value,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: controller.logout,
+                  child: const Text('Se déconnecter'),
+                ),
+              ),
+            ],
+          ],
+        );
+      }),
     );
   }
 
-  Widget _buildStatItem(String label, String value) {
+  Widget _buildInput(
+    String label,
+    TextEditingController input, {
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
+    bool readOnly = false,
+  }) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF6366F1),
-          ),
-        ),
-        const SizedBox(height: 4),
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
-            color: Color(0xFF6B7280),
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF374151),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: input,
+          readOnly: readOnly,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          decoration: const InputDecoration(
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(),
+            isDense: true,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildMenuItem({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    Widget? trailing,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {},
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  color: const Color(0xFF6366F1),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1F2937),
-                      ),
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (trailing != null)
-                trailing
-              else
-                const Icon(
-                  Icons.chevron_right,
-                  color: Color(0xFF9CA3AF),
-                ),
-            ],
-          ),
-        ),
+  Widget _buildNotificationPreferencesCard(
+    NotificationPreferencesModel preferences,
+    bool isSaving,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Notifications',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Choisissez les alertes in-app que vous souhaitez recevoir.',
+            style: TextStyle(color: Color(0xFF6B7280)),
+          ),
+          if (isSaving) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(minHeight: 3),
+          ],
+          const SizedBox(height: 8),
+          _buildNotificationTile(
+            title: 'Generales',
+            subtitle: 'Compte, informations importantes et confirmations.',
+            value: preferences.general,
+            onChanged: isSaving
+                ? null
+                : (value) =>
+                    controller.updateNotificationPreference('general', value),
+          ),
+          _buildNotificationTile(
+            title: 'Contenus',
+            subtitle: 'Nouveaux contenus, publications et evenements.',
+            value: preferences.content,
+            onChanged: isSaving
+                ? null
+                : (value) =>
+                    controller.updateNotificationPreference('content', value),
+          ),
+          _buildNotificationTile(
+            title: 'Social',
+            subtitle: 'Likes, commentaires, partages et temoignages.',
+            value: preferences.social,
+            onChanged: isSaving
+                ? null
+                : (value) =>
+                    controller.updateNotificationPreference('social', value),
+          ),
+          _buildNotificationTile(
+            title: 'Chat',
+            subtitle: 'Nouveaux messages, groupes et mises a jour.',
+            value: preferences.chat,
+            onChanged: isSaving
+                ? null
+                : (value) =>
+                    controller.updateNotificationPreference('chat', value),
+          ),
+          _buildNotificationTile(
+            title: 'Dons',
+            subtitle: 'Recus et confirmations lies aux dons.',
+            value: preferences.donation,
+            onChanged: isSaving
+                ? null
+                : (value) => controller.updateNotificationPreference(
+                      'donation',
+                      value,
+                    ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationTile({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(color: Color(0xFF6B7280)),
+      ),
+      value: value,
+      onChanged: onChanged,
+      activeColor: const Color(0xFF6366F1),
     );
   }
 }

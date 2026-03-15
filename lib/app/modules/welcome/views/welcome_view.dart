@@ -13,7 +13,6 @@ class WelcomeView extends GetView<WelcomeController> {
   Widget build(BuildContext context) {
     final themeController = Get.find<ThemeController>();
     final primaryColor = themeController.primaryColor.value;
-    final secondaryColor = themeController.secondaryColor.value;
 
     return Scaffold(
       body: Container(
@@ -23,7 +22,7 @@ class WelcomeView extends GetView<WelcomeController> {
             end: Alignment.bottomCenter,
             colors: [
               primaryColor,
-              primaryColor.withOpacity(0.8),
+              primaryColor.withValues(alpha: 0.8),
               themeController.backgroundColor,
             ],
             stops: const [0.0, 0.4, 1.0],
@@ -60,7 +59,7 @@ class WelcomeView extends GetView<WelcomeController> {
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     fontSize: 16,
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha: 0.9),
                     height: 1.5,
                   ),
                 ),
@@ -98,17 +97,14 @@ class WelcomeView extends GetView<WelcomeController> {
         borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 30,
             offset: const Offset(0, 10),
           ),
         ],
       ),
       padding: const EdgeInsets.all(16),
-      child: Image.asset(
-        'assets/images/logo.png',
-        fit: BoxFit.contain,
-      ),
+      child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
     );
   }
 
@@ -153,17 +149,13 @@ class WelcomeView extends GetView<WelcomeController> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.08),
+                color: Colors.black.withValues(alpha: 0.08),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Icon(
-            icon,
-            color: const Color(0xFFF97316),
-            size: 28,
-          ),
+          child: Icon(icon, color: const Color(0xFFF97316), size: 28),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -209,7 +201,7 @@ class WelcomeView extends GetView<WelcomeController> {
               backgroundColor: primaryColor,
               foregroundColor: Colors.white,
               elevation: 0,
-              shadowColor: primaryColor.withOpacity(0.3),
+              shadowColor: primaryColor.withValues(alpha: 0.3),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppValues.radiusMedium),
               ),
@@ -241,10 +233,7 @@ class WelcomeView extends GetView<WelcomeController> {
             onPressed: controller.exploreChurches,
             style: OutlinedButton.styleFrom(
               foregroundColor: themeController.textPrimaryColor,
-              side: BorderSide(
-                color: themeController.borderColor,
-                width: 2,
-              ),
+              side: BorderSide(color: themeController.borderColor, width: 2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppValues.radiusMedium),
               ),

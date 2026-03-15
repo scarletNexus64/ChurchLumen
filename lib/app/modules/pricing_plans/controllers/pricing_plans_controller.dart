@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/models/subscription_model.dart';
 import '../../../data/repositories/feature_repositories.dart';
+import '../../../data/services/session_service.dart';
 import '../../../routes/app_routes.dart';
 
 class PricingPlansController extends GetxController {
   final SubscriptionRepository _subscriptionRepo = SubscriptionRepository();
+  final SessionService _session = Get.find<SessionService>();
 
   // Plans from API
   final RxList<SubscriptionPlanModel> plans = <SubscriptionPlanModel>[].obs;
-  final Rx<SubscriptionPlanModel?> selectedPlan = Rx<SubscriptionPlanModel?>(null);
+  final Rx<SubscriptionPlanModel?> selectedPlan = Rx<SubscriptionPlanModel?>(
+    null,
+  );
   final PageController pageController = PageController(viewportFraction: 0.9);
   final RxInt currentPage = 0.obs;
   final RxBool isLoading = false.obs;
@@ -90,7 +94,7 @@ class PricingPlansController extends GetxController {
   }
 
   /// Continue with selected plan
-  void continueWithPlan() {
+  Future<void> continueWithPlan() async {
     if (selectedPlan.value == null) {
       Get.snackbar(
         'Plan requis',
@@ -102,9 +106,32 @@ class PricingPlansController extends GetxController {
       return;
     }
 
-    debugPrint('Selected Plan: ${selectedPlan.value!.name}');
+    final churchId = _session.currentChurchId.value;
+    if (churchId == null || churchId.isEmpty) {
+      Get.offAllNamed(AppRoutes.home);
+      return;
+    }
 
-    // Navigate to home
-    Get.offAllNamed(AppRoutes.home);
+    try {
+      isLoading.value = true;
+      await _subscriptionRepo.selectPlan(
+        churchId,
+        selectedPlan.value!.name.toUpperCase(),
+      );
+      Get.snackbar(
+        'Forfait activé',
+        'Le plan ${selectedPlan.value!.displayName.isNotEmpty ? selectedPlan.value!.displayName : selectedPlan.value!.name} a été appliqué.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Information',
+        'Impossible d’appliquer ce plan pour le moment. Vous pourrez le modifier plus tard.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isLoading.value = false;
+      Get.offAllNamed(AppRoutes.home);
+    }
   }
 }

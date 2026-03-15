@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import '../../../controllers/theme_controller.dart';
-import '../../../core/values/app_strings.dart';
 import '../../../core/values/app_values.dart';
 import '../controllers/auth_controller.dart';
 
@@ -48,7 +47,7 @@ class LoginView extends GetView<AuthController> {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 20,
                       offset: const Offset(0, 4),
                     ),
@@ -77,7 +76,7 @@ class LoginView extends GetView<AuthController> {
 
               // Subtitle
               Text(
-                'Entrez votre numéro WhatsApp pour recevoir un code de vérification',
+                'Entrez votre numero WhatsApp et, si vous voulez, votre email pour recevoir un code de verification',
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   color: themeController.textSecondaryColor,
@@ -113,10 +112,11 @@ class LoginView extends GetView<AuthController> {
                     // Country Code Picker
                     CountryCodePicker(
                       onChanged: (country) {
-                        controller.selectedCountryCode.value = country.dialCode ?? '+1';
+                        controller.selectedCountryCode.value =
+                            country.dialCode ?? '+1';
                       },
-                      initialSelection: 'CD',
-                      favorite: const ['+243', 'CD', '+237', 'CM'],
+                      initialSelection: 'CM',
+                      favorite: const ['+237', 'CM', '+243', 'CD'],
                       showCountryOnly: false,
                       showOnlyCountryWhenClosed: false,
                       alignLeft: false,
@@ -137,7 +137,7 @@ class LoginView extends GetView<AuthController> {
                         ),
                       ),
                       dialogBackgroundColor: themeController.surfaceColor,
-                      barrierColor: Colors.black.withOpacity(0.5),
+                      barrierColor: Colors.black.withValues(alpha: 0.5),
                     ),
 
                     // Divider
@@ -187,7 +187,7 @@ class LoginView extends GetView<AuthController> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Nous enverrons un code OTP via WhatsApp',
+                      'Nous enverrons le meme code OTP sur WhatsApp et par email si vous le renseignez',
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: themeController.textSecondaryColor,
@@ -197,49 +197,105 @@ class LoginView extends GetView<AuthController> {
                 ],
               ),
 
+              const SizedBox(height: 28),
+
+              Text(
+                'Email (optionnel)',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: themeController.textPrimaryColor,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              Container(
+                decoration: BoxDecoration(
+                  color: themeController.surfaceColor,
+                  borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                  border: Border.all(
+                    color: themeController.borderColor,
+                    width: 1.5,
+                  ),
+                ),
+                child: TextField(
+                  controller: controller.emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    color: themeController.textPrimaryColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'vous@exemple.com',
+                    hintStyle: GoogleFonts.inter(
+                      color: themeController.textSecondaryColor,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.mail_outline,
+                      color: themeController.textSecondaryColor,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                  ),
+                ),
+              ),
+
               const SizedBox(height: 40),
 
               // Send OTP Button
-              Obx(() => SizedBox(
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: controller.isLoading.value
-                          ? null
-                          : () => controller.sendOtp(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        disabledBackgroundColor: primaryColor.withOpacity(0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+              Obx(
+                () => SizedBox(
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : () => controller.sendOtp(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      disabledBackgroundColor: primaryColor.withValues(
+                        alpha: 0.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppValues.radiusMedium,
                         ),
                       ),
-                      child: controller.isLoading.value
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'Envoyer le code',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward, size: 20),
-                              ],
-                            ),
                     ),
-                  )),
+                    child: controller.isLoading.value
+                        ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Envoyer le code',
+                                style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_forward, size: 20),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 24),
 

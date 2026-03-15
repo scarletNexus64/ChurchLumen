@@ -3,6 +3,8 @@ class AppRoutes {
   // Root
   static const String splash = '/splash';
   static const String initial = '/';
+  
+  static const String bible = '/bible';
 
   // Onboarding Flow
   static const String themeSelection = '/theme-selection';
@@ -89,6 +91,7 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String editProfile = '/profile/edit';
   static const String settings = '/settings';
+  static const String notifications = '/notifications';
 
   // Search
   static const String search = '/search';

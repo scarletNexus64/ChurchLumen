@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/repositories/auth_repository.dart';
-import '../../../data/services/storage_service.dart';
 import '../../../routes/app_routes.dart';
 
 class ChurchDiscoveryController extends GetxController {
   final AuthRepository _authRepo = AuthRepository();
-  final StorageService _storage = Get.find<StorageService>();
 
   final TextEditingController phoneController = TextEditingController();
-  final RxString selectedCountryCode = '+243'.obs;
+  final RxString selectedCountryCode = '+237'.obs;
   final RxBool isRegistering = true.obs;
   final RxBool isLoading = false.obs;
 
@@ -25,33 +23,60 @@ class ChurchDiscoveryController extends GetxController {
 
   /// Send OTP
   Future<void> sendOtp() async {
-    final phone = phoneController.text.trim();
-    if (phone.isEmpty) {
-      Get.snackbar('Erreur', 'Veuillez entrer votre numéro',
-          snackPosition: SnackPosition.BOTTOM);
+    final fullPhone = _normalizePhone(phoneController.text);
+    if (fullPhone.isEmpty) {
+      Get.snackbar(
+        'Erreur',
+        'Veuillez entrer votre numéro',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
-    final fullPhone = '${selectedCountryCode.value}$phone';
-
     try {
       isLoading.value = true;
-      await _authRepo.sendOtp(fullPhone);
+      final response = await _authRepo.sendOtp(fullPhone);
+      final debugOtp = response['debug_otp']?.toString();
 
       Get.snackbar(
-        'Succès',
-        'Code OTP envoyé sur votre WhatsApp',
+        debugOtp != null && debugOtp.isNotEmpty ? 'Code de test' : 'Succès',
+        debugOtp != null && debugOtp.isNotEmpty
+            ? 'OTP: $debugOtp'
+            : 'Code OTP envoyé sur votre WhatsApp',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green,
+        backgroundColor: debugOtp != null && debugOtp.isNotEmpty
+            ? Colors.orange
+            : Colors.green,
         colorText: Colors.white,
       );
 
       Get.toNamed(AppRoutes.verifyOtp, arguments: fullPhone);
     } catch (e) {
-      Get.snackbar('Erreur', e.toString(),
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('Erreur', e.toString(), snackPosition: SnackPosition.BOTTOM);
     } finally {
       isLoading.value = false;
     }
+  }
+
+  String _normalizePhone(String rawInput) {
+    final input = rawInput.trim();
+    if (input.isEmpty) return '';
+
+    final digits = input.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return '';
+
+    if (input.startsWith('+')) {
+      return '+$digits';
+    }
+
+    final country = selectedCountryCode.value.replaceAll(RegExp(r'\D'), '');
+    if (country.isNotEmpty && digits.startsWith(country)) {
+      return '+$digits';
+    }
+
+    final local = digits.replaceFirst(RegExp(r'^0+'), '');
+    if (local.isEmpty) return '';
+    if (country.isEmpty) return '+$local';
+    return '+$country$local';
   }
 }

@@ -6,13 +6,15 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/church_repository.dart';
-import '../../../data/services/storage_service.dart';
+import '../../../data/services/session_service.dart';
 import '../../../routes/app_routes.dart';
 
 class ChurchSetupController extends GetxController {
+  final AuthRepository _authRepo = AuthRepository();
   final ChurchRepository _churchRepo = ChurchRepository();
-  final StorageService _storage = Get.find<StorageService>();
+  final SessionService _session = Get.find<SessionService>();
 
   // Mode: create or join
   final RxBool isCreateMode = true.obs;
@@ -23,7 +25,10 @@ class ChurchSetupController extends GetxController {
 
   // Map related
   final Rx<LatLng?> selectedLocation = Rx<LatLng?>(null);
-  final Rx<LatLng> initialLocation = const LatLng(3.8480, 11.5021).obs; // Yaoundé, Cameroon
+  final Rx<LatLng> initialLocation = const LatLng(
+    3.8480,
+    11.5021,
+  ).obs; // Yaoundé, Cameroon
   GoogleMapController? mapController;
   final Rx<Set<Marker>> markers = Rx<Set<Marker>>({});
   final RxString selectedAddress = ''.obs;
@@ -52,6 +57,7 @@ class ChurchSetupController extends GetxController {
     _debounce?.cancel();
     churchNameController.dispose();
     searchController.dispose();
+    joinCodeController.dispose();
     mapController?.dispose();
     super.onClose();
   }
@@ -107,14 +113,18 @@ class ChurchSetupController extends GetxController {
 
   // Update marker on map
   void _updateMarker(LatLng location) {
-    debugPrint('Creating marker at: ${location.latitude}, ${location.longitude}');
+    debugPrint(
+      'Creating marker at: ${location.latitude}, ${location.longitude}',
+    );
 
     final newMarker = Marker(
       markerId: const MarkerId('church_location'),
       position: location,
       infoWindow: InfoWindow(
         title: 'Emplacement de l\'église',
-        snippet: selectedAddress.value.isNotEmpty ? selectedAddress.value : null,
+        snippet: selectedAddress.value.isNotEmpty
+            ? selectedAddress.value
+            : null,
       ),
       icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
     );
@@ -126,7 +136,9 @@ class ChurchSetupController extends GetxController {
   // Get address from coordinates using Nominatim reverse geocoding
   Future<void> _getAddressFromLatLng(LatLng location) async {
     try {
-      debugPrint('Reverse geocoding: ${location.latitude}, ${location.longitude}');
+      debugPrint(
+        'Reverse geocoding: ${location.latitude}, ${location.longitude}',
+      );
 
       final response = await _dio.get(
         'https://nominatim.openstreetmap.org/reverse',
@@ -137,11 +149,7 @@ class ChurchSetupController extends GetxController {
           'addressdetails': 1,
           'accept-language': 'fr',
         },
-        options: Options(
-          headers: {
-            'User-Agent': 'ChristLumenApp/1.0',
-          },
-        ),
+        options: Options(headers: {'User-Agent': 'ChristLumenApp/1.0'}),
       );
 
       if (response.statusCode == 200 && response.data != null) {
@@ -156,7 +164,8 @@ class ChurchSetupController extends GetxController {
     } catch (e) {
       debugPrint('Error getting address from Nominatim: $e');
       // Fallback to coordinates only
-      selectedAddress.value = '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}';
+      selectedAddress.value =
+          '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}';
     }
   }
 
@@ -209,12 +218,14 @@ class ChurchSetupController extends GetxController {
         debugPrint('Found ${results.length} Nominatim suggestions');
 
         searchResults.value = results
-            .map((r) => PlaceSuggestion(
-                  placeId: r['place_id'].toString(),
-                  description: r['display_name'] ?? 'Lieu inconnu',
-                  latitude: double.tryParse(r['lat'].toString()) ?? 0.0,
-                  longitude: double.tryParse(r['lon'].toString()) ?? 0.0,
-                ))
+            .map(
+              (r) => PlaceSuggestion(
+                placeId: r['place_id'].toString(),
+                description: r['display_name'] ?? 'Lieu inconnu',
+                latitude: double.tryParse(r['lat'].toString()) ?? 0.0,
+                longitude: double.tryParse(r['lon'].toString()) ?? 0.0,
+              ),
+            )
             .toList();
       } else {
         debugPrint('Nominatim Error: ${response.statusCode}');
@@ -243,9 +254,7 @@ class ChurchSetupController extends GetxController {
 
       // Move camera to selected location
       if (mapController != null) {
-        mapController!.animateCamera(
-          CameraUpdate.newLatLngZoom(latLng, 15),
-        );
+        mapController!.animateCamera(CameraUpdate.newLatLngZoom(latLng, 15));
       }
 
       // Clear search
@@ -368,14 +377,17 @@ class ChurchSetupController extends GetxController {
         'title': churchNameController.text.trim(),
         'city': city,
         'country': country,
+        'longitude': selectedLocation.value?.longitude ?? 0.0,
+        'latitude': selectedLocation.value?.latitude ?? 0.0,
         'lang': 'fr',
         'is_public': true,
       };
 
       final church = await _churchRepo.createChurch(churchData);
 
-      // Save the church ID
-      await _storage.saveCurrentChurchId(church.id);
+      await _session.setCurrentChurchId(church.id);
+      final refreshedUser = await _authRepo.getCurrentUser();
+      await _session.setCurrentUser(refreshedUser);
 
       debugPrint('Church created: ${church.title} (code: ${church.code})');
 
@@ -409,25 +421,33 @@ class ChurchSetupController extends GetxController {
   Future<void> joinChurchByCode() async {
     final codeText = joinCodeController.text.trim();
     if (codeText.isEmpty) {
-      Get.snackbar('Erreur', 'Veuillez entrer le code de l\'église',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white);
+      Get.snackbar(
+        'Erreur',
+        'Veuillez entrer le code de l\'église',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return;
     }
 
     final code = int.tryParse(codeText);
     if (code == null) {
-      Get.snackbar('Erreur', 'Code invalide',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white);
+      Get.snackbar(
+        'Erreur',
+        'Code invalide',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return;
     }
 
     try {
       isJoining.value = true;
       await _churchRepo.joinChurch(code);
+      final refreshedUser = await _authRepo.getCurrentUser();
+      await _session.setCurrentUser(refreshedUser);
 
       Get.snackbar(
         'Succès',
@@ -440,10 +460,13 @@ class ChurchSetupController extends GetxController {
       // Go to home
       Get.offAllNamed(AppRoutes.home);
     } catch (e) {
-      Get.snackbar('Erreur', e.toString(),
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white);
+      Get.snackbar(
+        'Erreur',
+        e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isJoining.value = false;
     }

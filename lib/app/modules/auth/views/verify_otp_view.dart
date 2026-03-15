@@ -14,7 +14,14 @@ class VerifyOtpView extends GetView<AuthController> {
   Widget build(BuildContext context) {
     final themeController = Get.find<ThemeController>();
     final primaryColor = themeController.primaryColor.value;
-    final phone = Get.arguments as String? ?? '';
+    final args = Get.arguments;
+    final payload = args is Map ? Map<String, dynamic>.from(args) : null;
+    final phone = payload?['phone']?.toString() ?? (args as String? ?? '');
+    final email = payload?['email']?.toString();
+    final channels = (payload?['channels'] as List?)
+            ?.map((channel) => channel.toString())
+            .toList() ??
+        <String>[];
 
     // Timer for resend countdown
     final RxInt countdown = 60.obs;
@@ -58,7 +65,7 @@ class VerifyOtpView extends GetView<AuthController> {
                 width: 120,
                 height: 120,
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
+                  color: primaryColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -100,6 +107,14 @@ class VerifyOtpView extends GetView<AuthController> {
                         color: themeController.textPrimaryColor,
                       ),
                     ),
+                    if (email != null && email.isNotEmpty)
+                      TextSpan(
+                        text: '\n$email',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          color: themeController.textPrimaryColor,
+                        ),
+                      ),
                   ],
                 ),
                 textAlign: TextAlign.center,
@@ -137,7 +152,7 @@ class VerifyOtpView extends GetView<AuthController> {
                 ),
                 onCompleted: (code) {
                   // Auto verify when complete
-                  controller.verifyOtp(phone);
+                  controller.verifyOtp(phone, email: email);
                 },
                 onChanged: (value) {},
               ),
@@ -145,85 +160,95 @@ class VerifyOtpView extends GetView<AuthController> {
               const SizedBox(height: 40),
 
               // Verify Button
-              Obx(() => SizedBox(
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: controller.isLoading.value
-                          ? null
-                          : () => controller.verifyOtp(phone),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        disabledBackgroundColor: primaryColor.withOpacity(0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+              Obx(
+                () => SizedBox(
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : () => controller.verifyOtp(phone, email: email),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      disabledBackgroundColor: primaryColor.withValues(
+                        alpha: 0.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppValues.radiusMedium,
                         ),
                       ),
-                      child: controller.isLoading.value
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : Text(
-                              'Vérifier',
-                              style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                    ),
+                    child: controller.isLoading.value
+                        ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
                               ),
                             ),
-                    ),
-                  )),
+                          )
+                        : Text(
+                            'Vérifier',
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 32),
 
               // Resend Code
-              Obx(() => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Code non reçu ? ',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: themeController.textSecondaryColor,
-                        ),
+              Obx(
+                () => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Code non reçu ? ',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: themeController.textSecondaryColor,
                       ),
-                      if (canResend.value)
-                        TextButton(
-                          onPressed: () {
-                            controller.sendOtp();
-                            countdown.value = 60;
-                            canResend.value = false;
-                          },
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            'Renvoyer',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: primaryColor,
-                            ),
-                          ),
-                        )
-                      else
-                        Text(
-                          'Renvoyer dans ${countdown.value}s',
+                    ),
+                    if (canResend.value)
+                      TextButton(
+                        onPressed: () {
+                          controller.resendOtp(phone, email: email);
+                          countdown.value = 60;
+                          canResend.value = false;
+                        },
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          'Renvoyer',
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: themeController.textSecondaryColor,
+                            color: primaryColor,
                           ),
                         ),
-                    ],
-                  )),
+                      )
+                    else
+                      Text(
+                        'Renvoyer dans ${countdown.value}s',
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: themeController.textSecondaryColor,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
 
               const SizedBox(height: 24),
 
@@ -231,23 +256,20 @@ class VerifyOtpView extends GetView<AuthController> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
+                  color: primaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: primaryColor.withOpacity(0.2),
+                    color: primaryColor.withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: primaryColor,
-                    ),
+                    Icon(Icons.info_outline, size: 20, color: primaryColor),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Vérifiez vos messages WhatsApp pour le code OTP',
+                        _helperMessage(channels,
+                            hasEmail: email?.isNotEmpty ?? false),
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           color: themeController.textPrimaryColor,
@@ -262,5 +284,15 @@ class VerifyOtpView extends GetView<AuthController> {
         ),
       ),
     );
+  }
+
+  String _helperMessage(List<String> channels, {required bool hasEmail}) {
+    if (channels.contains('whatsapp') && channels.contains('email')) {
+      return 'Verifiez vos messages WhatsApp et votre boite mail pour le code OTP';
+    }
+    if (channels.contains('email') || hasEmail) {
+      return 'Verifiez votre boite mail pour le code OTP';
+    }
+    return 'Verifiez vos messages WhatsApp pour le code OTP';
   }
 }

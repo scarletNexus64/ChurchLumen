@@ -4,6 +4,8 @@ import '../controllers/church_controller.dart';
 class ChurchBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<ChurchController>(() => ChurchController());
+    if (!Get.isRegistered<ChurchController>()) {
+      Get.lazyPut<ChurchController>(() => ChurchController());
+    }
   }
 }

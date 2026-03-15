@@ -8,6 +8,12 @@ import '../models/user_model.dart';
 class ChurchRepository {
   final ApiService _api = Get.find<ApiService>();
 
+  /// Récupérer le détail d'une église
+  Future<ChurchModel> getChurchDetail(String churchId) async {
+    final response = await _api.get(ApiEndpoints.churchDetail(churchId));
+    return ChurchModel.fromJson(response.data);
+  }
+
   /// Créer une nouvelle église
   Future<ChurchModel> createChurch(Map<String, dynamic> data) async {
     final response = await _api.post(ApiEndpoints.createChurch, data: data);
@@ -42,9 +48,14 @@ class ChurchRepository {
   }
 
   /// Lister les membres d'une église
-  Future<List<UserModel>> getChurchMembers(String churchId, {String? role}) async {
+  Future<List<UserModel>> getChurchMembers(
+    String churchId, {
+    String? search,
+  }) async {
     final Map<String, dynamic> params = {};
-    if (role != null) params['role'] = role;
+    if (search != null && search.trim().isNotEmpty) {
+      params['search'] = search.trim();
+    }
 
     final response = await _api.get(
       ApiEndpoints.churchMembers(churchId),
@@ -63,7 +74,10 @@ class ChurchRepository {
   }
 
   /// Mettre à jour une église (par le owner)
-  Future<ChurchModel> updateChurch(String churchId, Map<String, dynamic> data) async {
+  Future<ChurchModel> updateChurch(
+    String churchId,
+    Map<String, dynamic> data,
+  ) async {
     final response = await _api.patch(
       ApiEndpoints.updateChurchByOwner(churchId),
       data: data,
@@ -82,7 +96,10 @@ class ChurchRepository {
   }
 
   /// Ajouter un admin à l'église
-  Future<Map<String, dynamic>> addChurchAdmin(String churchId, Map<String, dynamic> data) async {
+  Future<Map<String, dynamic>> addChurchAdmin(
+    String churchId,
+    Map<String, dynamic> data,
+  ) async {
     final response = await _api.post(
       ApiEndpoints.addChurchAdmin(churchId),
       data: data,

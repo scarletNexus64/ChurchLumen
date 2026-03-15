@@ -34,9 +34,7 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
-        iconTheme: const IconThemeData(
-          color: AppColors.textPrimary,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
       ),
 
       // Text Theme
@@ -251,9 +249,9 @@ class AppTheme {
 
       // Chip Theme
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.primaryLight.withOpacity(0.1),
+        backgroundColor: AppColors.primaryLight.withValues(alpha: 0.1),
         selectedColor: AppColors.primary,
-        disabledColor: AppColors.greyLight.withOpacity(0.1),
+        disabledColor: AppColors.greyLight.withValues(alpha: 0.1),
         labelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -304,9 +302,7 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimaryDark,
         ),
-        iconTheme: const IconThemeData(
-          color: AppColors.textPrimaryDark,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimaryDark),
       ),
 
       // Text Theme
@@ -521,9 +517,9 @@ class AppTheme {
 
       // Chip Theme
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.primaryLight.withOpacity(0.2),
+        backgroundColor: AppColors.primaryLight.withValues(alpha: 0.2),
         selectedColor: AppColors.primary,
-        disabledColor: AppColors.greyLight.withOpacity(0.1),
+        disabledColor: AppColors.greyLight.withValues(alpha: 0.1),
         labelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w500,

@@ -11,6 +11,7 @@ class DonationModel {
   final String? message;
   final Map<String, dynamic> metadata;
   final bool withdrawed;
+  final DateTime? createdAt;
 
   DonationModel({
     required this.id,
@@ -24,6 +25,7 @@ class DonationModel {
     this.message,
     this.metadata = const {},
     this.withdrawed = false,
+    this.createdAt,
   });
 
   factory DonationModel.fromJson(Map<String, dynamic> json) {
@@ -41,6 +43,9 @@ class DonationModel {
       message: json['message'],
       metadata: json['metadata'] ?? {},
       withdrawed: json['withdrawed'] ?? false,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'])
+          : null,
     );
   }
 }
@@ -50,7 +55,11 @@ class DonationUser {
   final String phoneNumber;
   final String name;
 
-  DonationUser({required this.id, required this.phoneNumber, required this.name});
+  DonationUser({
+    required this.id,
+    required this.phoneNumber,
+    required this.name,
+  });
 
   factory DonationUser.fromJson(Map<String, dynamic> json) {
     return DonationUser(

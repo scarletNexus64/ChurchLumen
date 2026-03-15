@@ -4,6 +4,8 @@ import '../controllers/content_controller.dart';
 class ContentBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<ContentController>(() => ContentController());
+    if (!Get.isRegistered<ContentController>()) {
+      Get.lazyPut<ContentController>(() => ContentController());
+    }
   }
 }

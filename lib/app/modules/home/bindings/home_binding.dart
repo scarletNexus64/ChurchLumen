@@ -5,9 +5,12 @@ import '../../content/controllers/content_controller.dart';
 class HomeBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<HomeController>(() => HomeController());
-    // Use put instead of lazyPut to initialize ContentController immediately
-    // since ContentView is displayed right away in the first tab
-    Get.put<ContentController>(ContentController());
+    if (!Get.isRegistered<HomeController>()) {
+      Get.lazyPut<HomeController>(() => HomeController());
+    }
+    if (!Get.isRegistered<ContentController>()) {
+      // Initialize immediately because ContentView is reachable from the main flow.
+      Get.put<ContentController>(ContentController());
+    }
   }
 }

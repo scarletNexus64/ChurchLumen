@@ -43,7 +43,7 @@ class SubscriptionPlanModel {
       id: json['id']?.toString() ?? '',
       name: json['name'] ?? '',
       displayName: json['display_name'] ?? '',
-      price: (json['price'] ?? 0).toDouble(),
+      price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
       currency: json['currency'] ?? 'XAF',
       durationDays: json['duration_days'] ?? 30,
       maxMembers: json['max_members'],

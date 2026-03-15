@@ -1,4 +1,6 @@
 /// User Model - Maps to backend User entity
+import 'notification_preferences_model.dart';
+
 class UserModel {
   final String id;
   final String name;
@@ -13,6 +15,7 @@ class UserModel {
   final double latitude;
   final ChurchMini? currentChurch;
   final List<ChurchRole> churchRoles;
+  final NotificationPreferencesModel notificationPreferences;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -31,6 +34,7 @@ class UserModel {
     this.latitude = 0.0,
     this.currentChurch,
     this.churchRoles = const [],
+    this.notificationPreferences = const NotificationPreferencesModel(),
     this.isActive = true,
     required this.createdAt,
     required this.updatedAt,
@@ -50,18 +54,32 @@ class UserModel {
       longitude: (json['longitude'] ?? 0.0).toDouble(),
       latitude: (json['latitude'] ?? 0.0).toDouble(),
       currentChurch: json['current_church'] != null
-          ? ChurchMini.fromJson(json['current_church'])
+          ? (json['current_church'] is Map
+              ? ChurchMini.fromJson(json['current_church'])
+              : ChurchMini(
+                  id: json['current_church'].toString(),
+                  title: 'Mon Église',
+                ))
           : null,
       churchRoles: json['church_roles'] != null
           ? (json['church_roles'] as List)
               .map((e) => ChurchRole.fromJson(e))
               .toList()
           : [],
+      notificationPreferences: NotificationPreferencesModel.fromJson(
+        json['notification_preferences'] is Map<String, dynamic>
+            ? json['notification_preferences'] as Map<String, dynamic>
+            : json['notification_preferences'] is Map
+                ? Map<String, dynamic>.from(json['notification_preferences'])
+                : null,
+      ),
       isActive: json['is_active'] ?? true,
       createdAt: DateTime.parse(
-          json['created_at'] ?? DateTime.now().toIso8601String()),
+        json['created_at'] ?? DateTime.now().toIso8601String(),
+      ),
       updatedAt: DateTime.parse(
-          json['updated_at'] ?? DateTime.now().toIso8601String()),
+        json['updated_at'] ?? DateTime.now().toIso8601String(),
+      ),
     );
   }
 
@@ -78,12 +96,24 @@ class UserModel {
       'address': address,
       'longitude': longitude,
       'latitude': latitude,
+      'current_church': currentChurch?.toJson(),
+      'church_roles': churchRoles
+          .map(
+            (r) => {
+              'church': r.church.toJson(),
+              'role': r.role,
+              'created_at': r.createdAt.toIso8601String(),
+            },
+          )
+          .toList(),
+      'notification_preferences': notificationPreferences.toJson(),
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
     };
   }
 
   bool get isSuperAdmin => role == 'SADMIN';
-  bool get isOwner =>
-      churchRoles.any((r) => r.role == 'OWNER');
+  bool get isOwner => churchRoles.any((r) => r.role == 'OWNER');
   bool get isAdmin =>
       churchRoles.any((r) => r.role == 'ADMIN' || r.role == 'OWNER');
 
@@ -95,6 +125,7 @@ class UserModel {
     String? country,
     String? address,
     ChurchMini? currentChurch,
+    NotificationPreferencesModel? notificationPreferences,
   }) {
     return UserModel(
       id: id,
@@ -110,6 +141,8 @@ class UserModel {
       latitude: latitude,
       currentChurch: currentChurch ?? this.currentChurch,
       churchRoles: churchRoles,
+      notificationPreferences:
+          notificationPreferences ?? this.notificationPreferences,
       isActive: isActive,
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -173,7 +206,8 @@ class ChurchRole {
       church: ChurchMini.fromJson(json['church'] ?? {}),
       role: json['role'] ?? 'MEMBER',
       createdAt: DateTime.parse(
-          json['created_at'] ?? DateTime.now().toIso8601String()),
+        json['created_at'] ?? DateTime.now().toIso8601String(),
+      ),
     );
   }
 }

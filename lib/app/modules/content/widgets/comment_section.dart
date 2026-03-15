@@ -10,12 +10,16 @@ class CommentSection extends StatefulWidget {
   final List<CommentModel> comments;
   final Function(String)? onAddComment;
   final Function(String)? onLikeComment;
+  final Future<void> Function(String commentId)? onDeleteComment;
+  final String? currentUserId;
 
   const CommentSection({
     super.key,
     required this.comments,
     this.onAddComment,
     this.onLikeComment,
+    this.onDeleteComment,
+    this.currentUserId,
   });
 
   @override
@@ -61,7 +65,8 @@ class _CommentSectionState extends State<CommentSection> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.close, color: themeController.textPrimaryColor),
+                  icon: Icon(Icons.close,
+                      color: themeController.textPrimaryColor),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -166,7 +171,8 @@ class _CommentSectionState extends State<CommentSection> {
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
-                      icon: const Icon(Icons.send, size: 20, color: Colors.white),
+                      icon:
+                          const Icon(Icons.send, size: 20, color: Colors.white),
                       onPressed: _sendComment,
                     ),
                   ),
@@ -211,7 +217,8 @@ class _CommentSectionState extends State<CommentSection> {
     );
   }
 
-  Widget _buildCommentItem(CommentModel comment, ThemeController themeController) {
+  Widget _buildCommentItem(
+      CommentModel comment, ThemeController themeController) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -245,12 +252,14 @@ class _CommentSectionState extends State<CommentSection> {
                 // Author name and time
                 Row(
                   children: [
-                    Text(
-                      comment.author.name,
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: themeController.textPrimaryColor,
+                    Expanded(
+                      child: Text(
+                        comment.author.name,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: themeController.textPrimaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -261,6 +270,16 @@ class _CommentSectionState extends State<CommentSection> {
                         color: themeController.textSecondaryColor,
                       ),
                     ),
+                    if (widget.currentUserId == comment.author.id &&
+                        widget.onDeleteComment != null)
+                      IconButton(
+                        onPressed: () => widget.onDeleteComment!(comment.id),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: themeController.textSecondaryColor,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -282,7 +301,9 @@ class _CommentSectionState extends State<CommentSection> {
                       child: Row(
                         children: [
                           Icon(
-                            comment.isLiked ? Icons.favorite : Icons.favorite_border,
+                            comment.isLiked
+                                ? Icons.favorite
+                                : Icons.favorite_border,
                             size: 16,
                             color: comment.isLiked
                                 ? Colors.red
