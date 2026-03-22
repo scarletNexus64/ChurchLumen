@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import '../../../controllers/theme_controller.dart';
 import '../../../core/values/app_values.dart';
-import '../../../routes/app_routes.dart';
 import '../controllers/church_discovery_controller.dart';
 
 class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
@@ -48,15 +47,12 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      primaryColor,
-                      secondaryColor,
-                    ],
+                    colors: [primaryColor, secondaryColor],
                   ),
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: primaryColor.withOpacity(0.3),
+                      color: primaryColor.withValues(alpha: 0.3),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
@@ -72,16 +68,18 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
               const SizedBox(height: 40),
 
               // Title
-              Obx(() => Text(
-                    controller.isRegistering.value
-                        ? 'Créer un compte'
-                        : 'Connexion',
-                    style: GoogleFonts.inter(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: themeController.textPrimaryColor,
-                    ),
-                  )),
+              Obx(
+                () => Text(
+                  controller.isRegistering.value
+                      ? 'Créer un compte'
+                      : 'Connexion',
+                  style: GoogleFonts.inter(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: themeController.textPrimaryColor,
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 12),
 
@@ -124,10 +122,11 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
                     // Country Code Picker
                     CountryCodePicker(
                       onChanged: (country) {
-                        controller.selectedCountryCode.value = country.dialCode ?? '+1';
+                        controller.selectedCountryCode.value =
+                            country.dialCode ?? '+1';
                       },
-                      initialSelection: 'CD',
-                      favorite: const ['+243', 'CD', '+237', 'CM'],
+                      initialSelection: 'CM',
+                      favorite: const ['+237', 'CM', '+243', 'CD'],
                       showCountryOnly: false,
                       showOnlyCountryWhenClosed: false,
                       alignLeft: false,
@@ -148,7 +147,7 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
                         ),
                       ),
                       dialogBackgroundColor: themeController.surfaceColor,
-                      barrierColor: Colors.black.withOpacity(0.5),
+                      barrierColor: Colors.black.withValues(alpha: 0.5),
                     ),
 
                     // Divider
@@ -197,15 +196,17 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Obx(() => Text(
-                          controller.isRegistering.value
-                              ? 'Ce numéro sera utilisé pour vous authentifier'
-                              : 'Entrez le numéro utilisé lors de l\'inscription',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color: themeController.textSecondaryColor,
-                          ),
-                        )),
+                    child: Obx(
+                      () => Text(
+                        controller.isRegistering.value
+                            ? 'Ce numéro sera utilisé pour vous authentifier'
+                            : 'Entrez le numéro utilisé lors de l\'inscription',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: themeController.textSecondaryColor,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -213,72 +214,89 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
               const SizedBox(height: 40),
 
               // Submit Button
-              Obx(() => SizedBox(
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: () => Get.offNamed(AppRoutes.login),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+              Obx(
+                () => SizedBox(
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : controller.sendOtp,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppValues.radiusMedium,
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            controller.isRegistering.value
-                                ? 'Créer mon compte'
-                                : 'Se connecter',
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 20),
-                        ],
-                      ),
                     ),
-                  )),
+                    child: controller.isLoading.value
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                controller.isRegistering.value
+                                    ? 'Créer mon compte'
+                                    : 'Se connecter',
+                                style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_forward, size: 20),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
 
               const SizedBox(height: 24),
 
               // Toggle Mode
-              Obx(() => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
+              Obx(
+                () => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      controller.isRegistering.value
+                          ? 'Vous avez déjà un compte ? '
+                          : 'Pas encore de compte ? ',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: themeController.textSecondaryColor,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: controller.toggleMode,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
                         controller.isRegistering.value
-                            ? 'Vous avez déjà un compte ? '
-                            : 'Pas encore de compte ? ',
+                            ? 'Se connecter'
+                            : 'Créer un compte',
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          color: themeController.textSecondaryColor,
+                          fontWeight: FontWeight.w600,
+                          color: primaryColor,
                         ),
                       ),
-                      TextButton(
-                        onPressed: controller.toggleMode,
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(
-                          controller.isRegistering.value
-                              ? 'Se connecter'
-                              : 'Créer un compte',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: primaryColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )),
+                    ),
+                  ],
+                ),
+              ),
 
               const SizedBox(height: 40),
 
@@ -329,9 +347,7 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
       decoration: BoxDecoration(
         color: themeController.surfaceColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: themeController.borderColor,
-        ),
+        border: Border.all(color: themeController.borderColor),
       ),
       child: Row(
         children: [
@@ -339,14 +355,10 @@ class ChurchDiscoveryView extends GetView<ChurchDiscoveryController> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 24,
-            ),
+            child: Icon(icon, color: color, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(

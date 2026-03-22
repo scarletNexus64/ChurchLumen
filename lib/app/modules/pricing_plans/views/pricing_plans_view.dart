@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/values/app_values.dart';
+import '../../../data/models/subscription_model.dart';
 import '../controllers/pricing_plans_controller.dart';
 
 class PricingPlansView extends GetView<PricingPlansController> {
@@ -94,7 +95,9 @@ class PricingPlansView extends GetView<PricingPlansController> {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF0F9FF),
-                        borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                        borderRadius: BorderRadius.circular(
+                          AppValues.radiusMedium,
+                        ),
                         border: Border.all(
                           color: const Color(0xFF3B82F6).withValues(alpha: 0.2),
                         ),
@@ -211,12 +214,15 @@ class PricingPlansView extends GetView<PricingPlansController> {
   }
 
   // Simplified pricing card - just title, price, description
-  Widget _buildSimplePricingCard(PricingPlan plan, int index) {
+  Widget _buildSimplePricingCard(SubscriptionPlanModel plan, int index) {
     return Obx(() {
       final isCurrent = controller.currentPage.value == index;
+      final planColor = controller.getPlanColor(index);
+      final isPopular =
+          plan.order == 2 || plan.name.toLowerCase().contains('pro');
 
       return GestureDetector(
-        onTap: () => _showPlanDetailsBottomSheet(plan),
+        onTap: () => _showPlanDetailsBottomSheet(plan, index),
         child: AnimatedScale(
           scale: isCurrent ? 1.0 : 0.9,
           duration: const Duration(milliseconds: 300),
@@ -231,16 +237,13 @@ class PricingPlansView extends GetView<PricingPlansController> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    plan.color,
-                    plan.color.withValues(alpha: 0.8),
-                  ],
+                  colors: [planColor, planColor.withValues(alpha: 0.8)],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: isCurrent
                     ? [
                         BoxShadow(
-                          color: plan.color.withValues(alpha: 0.4),
+                          color: planColor.withValues(alpha: 0.4),
                           blurRadius: 24,
                           offset: const Offset(0, 12),
                         ),
@@ -257,7 +260,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // Popular badge
-                  if (plan.isPopular)
+                  if (isPopular)
                     Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.symmetric(
@@ -275,11 +278,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.star,
-                            color: Colors.white,
-                            size: 16,
-                          ),
+                          const Icon(Icons.star, color: Colors.white, size: 16),
                           const SizedBox(width: 6),
                           Text(
                             'POPULAIRE',
@@ -296,7 +295,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
 
                   // Plan name
                   Text(
-                    plan.name,
+                    plan.displayName.isNotEmpty ? plan.displayName : plan.name,
                     style: GoogleFonts.inter(
                       fontSize: 36,
                       fontWeight: FontWeight.bold,
@@ -314,7 +313,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        plan.price,
+                        plan.price == 0 ? '0' : plan.price.toInt().toString(),
                         style: GoogleFonts.inter(
                           fontSize: 48,
                           fontWeight: FontWeight.bold,
@@ -329,7 +328,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'FCFA',
+                              plan.currency,
                               style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -337,7 +336,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                               ),
                             ),
                             Text(
-                              plan.period,
+                              '${plan.durationDays} Jours',
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 color: Colors.white.withValues(alpha: 0.9),
@@ -383,7 +382,10 @@ class PricingPlansView extends GetView<PricingPlansController> {
   }
 
   // Show plan details in bottom sheet
-  void _showPlanDetailsBottomSheet(PricingPlan plan) {
+  void _showPlanDetailsBottomSheet(SubscriptionPlanModel plan, int index) {
+    final planColor = controller.getPlanColor(index);
+    final isPopular =
+        plan.order == 2 || plan.name.toLowerCase().contains('pro');
     Get.bottomSheet(
       Container(
         decoration: const BoxDecoration(
@@ -416,7 +418,9 @@ class PricingPlansView extends GetView<PricingPlansController> {
                       children: [
                         Expanded(
                           child: Text(
-                            plan.name,
+                            plan.displayName.isNotEmpty
+                                ? plan.displayName
+                                : plan.name,
                             style: GoogleFonts.inter(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
@@ -424,7 +428,7 @@ class PricingPlansView extends GetView<PricingPlansController> {
                             ),
                           ),
                         ),
-                        if (plan.isPopular)
+                        if (isPopular)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -432,7 +436,10 @@ class PricingPlansView extends GetView<PricingPlansController> {
                             ),
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [plan.color, plan.color.withValues(alpha: 0.8)],
+                                colors: [
+                                  planColor,
+                                  planColor.withValues(alpha: 0.8),
+                                ],
                               ),
                               borderRadius: BorderRadius.circular(20),
                             ),
@@ -471,24 +478,26 @@ class PricingPlansView extends GetView<PricingPlansController> {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            plan.color.withValues(alpha: 0.1),
-                            plan.color.withValues(alpha: 0.05),
+                            planColor.withValues(alpha: 0.1),
+                            planColor.withValues(alpha: 0.05),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: plan.color.withValues(alpha: 0.2),
+                          color: planColor.withValues(alpha: 0.2),
                         ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            plan.price,
+                            plan.price == 0
+                                ? '0'
+                                : plan.price.toInt().toString(),
                             style: GoogleFonts.inter(
                               fontSize: 42,
                               fontWeight: FontWeight.bold,
-                              color: plan.color,
+                              color: planColor,
                               height: 1,
                             ),
                           ),
@@ -499,15 +508,15 @@ class PricingPlansView extends GetView<PricingPlansController> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'FCFA',
+                                  plan.currency,
                                   style: GoogleFonts.inter(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
-                                    color: plan.color,
+                                    color: planColor,
                                   ),
                                 ),
                                 Text(
-                                  plan.period,
+                                  '${plan.durationDays} Jours',
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     color: const Color(0xFF6B7280),
@@ -535,38 +544,40 @@ class PricingPlansView extends GetView<PricingPlansController> {
                     const SizedBox(height: 16),
 
                     // Features list
-                    ...plan.features.map((feature) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                margin: const EdgeInsets.only(top: 3),
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: plan.color.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.check,
-                                  color: plan.color,
-                                  size: 16,
+                    ...plan.features.cast<String>().map(
+                      (feature) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 3),
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: planColor.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.check,
+                                color: planColor,
+                                size: 16,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                feature,
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  color: const Color(0xFF374151),
+                                  height: 1.6,
                                 ),
                               ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Text(
-                                  feature,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15,
-                                    color: const Color(0xFF374151),
-                                    height: 1.6,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
 
                     const SizedBox(height: 24),
                   ],
@@ -599,11 +610,13 @@ class PricingPlansView extends GetView<PricingPlansController> {
                         controller.continueWithPlan();
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: plan.color,
+                        backgroundColor: planColor,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                          borderRadius: BorderRadius.circular(
+                            AppValues.radiusMedium,
+                          ),
                         ),
                       ),
                       child: Row(
@@ -642,27 +655,27 @@ class PricingPlansView extends GetView<PricingPlansController> {
   }
 
   Widget _buildDotsIndicator() {
-    return Obx(() => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            controller.plans.length,
-            (index) {
-              final isActive = controller.currentPage.value == index;
-              final plan = controller.plans[index];
+    return Obx(
+      () => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(controller.plans.length, (index) {
+          final isActive = controller.currentPage.value == index;
 
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                width: isActive ? 32 : 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isActive ? plan.color : const Color(0xFFE5E7EB),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              );
-            },
-          ),
-        ));
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            width: isActive ? 32 : 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: isActive
+                  ? controller.getPlanColor(index)
+                  : const Color(0xFFE5E7EB),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          );
+        }),
+      ),
+    );
   }
 
   Widget _buildSkipButton() {

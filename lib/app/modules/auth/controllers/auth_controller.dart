@@ -1,130 +1,169 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../core/values/app_strings.dart';
-import '../../../data/services/api_service.dart';
-import '../../../data/services/storage_service.dart';
+import '../../../data/models/user_model.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../data/services/session_service.dart';
 import '../../../routes/app_routes.dart';
 
 class AuthController extends GetxController {
-  final ApiService _apiService = Get.find<ApiService>();
-  final StorageService _storage = Get.find<StorageService>();
+  final AuthRepository _authRepo = AuthRepository();
+  final SessionService _session = Get.find<SessionService>();
 
   // Text controllers
   final phoneController = TextEditingController();
+  final emailController = TextEditingController();
   final otpController = TextEditingController();
 
   // Observable variables
   final isLoading = false.obs;
   final otpSent = false.obs;
-  final selectedCountryCode = '+243'.obs;
+  final selectedCountryCode = '+237'.obs;
 
-  // For development - simulate OTP
-  final generatedOtp = ''.obs;
+  // Current user
+  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
 
   @override
   void onClose() {
     phoneController.dispose();
+    emailController.dispose();
     otpController.dispose();
     super.onClose();
   }
 
-  /// Send OTP to phone number
+  /// Send OTP to phone number via backend API
   Future<void> sendOtp() async {
-    final phone = phoneController.text.trim();
+    final fullPhone = _normalizePhone(phoneController.text);
+    final email = _normalizeEmail(emailController.text);
 
-    if (phone.isEmpty) {
-      Get.snackbar(
-        'Erreur',
-        'Veuillez entrer votre numéro de téléphone',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
-        colorText: Colors.white,
-      );
+    if (fullPhone.isEmpty) {
+      _showError('Veuillez entrer votre numéro de téléphone');
+      return;
+    }
+    if (emailController.text.trim().isNotEmpty && email == null) {
+      _showError('Veuillez entrer un email valide');
       return;
     }
 
     try {
       isLoading.value = true;
 
-      // Simulate OTP sending (for development)
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Generate random 6-digit OTP
-      generatedOtp.value = (100000 + (DateTime.now().millisecond * 999)).toString().substring(0, 6);
+      final response = await _authRepo.sendOtp(fullPhone, email: email);
 
       otpSent.value = true;
+      final channels = (response['channels'] as List?)
+              ?.map((channel) => channel.toString())
+              .toList() ??
+          <String>[];
 
-      Get.snackbar(
-        'Succès',
-        'Code OTP envoyé: ${generatedOtp.value}',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.primary,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 5),
-      );
-
-      final fullPhone = '${selectedCountryCode.value}$phone';
-      Get.toNamed(AppRoutes.verifyOtp, arguments: fullPhone);
-
-      // TODO: Replace with actual API call when backend is ready
-      /*
-      final response = await _apiService.post(
-        '/auth/send-otp/',
-        data: {'phone_number': '${selectedCountryCode.value}$phone'},
-      );
-
-      if (response.statusCode == 200) {
-        otpSent.value = true;
+      final debugOtp = response['debug_otp']?.toString();
+      if (debugOtp != null && debugOtp.isNotEmpty) {
         Get.snackbar(
-          AppStrings.success,
-          AppStrings.otpSent,
+          'Code de test',
+          'OTP: $debugOtp',
           snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
         );
-        Get.toNamed(AppRoutes.verifyOtp, arguments: fullPhone);
+      } else {
+        Get.snackbar(
+          'Succès',
+          _deliverySuccessMessage(channels, email: email),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Get.theme.colorScheme.primary,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
       }
-      */
-    } catch (e) {
-      Get.snackbar(
-        'Erreur',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
-        colorText: Colors.white,
+
+      Get.toNamed(
+        AppRoutes.verifyOtp,
+        arguments: {
+          'phone': fullPhone,
+          'email': email,
+          'channels': channels,
+        },
       );
+    } catch (e) {
+      _showError(e.toString());
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// Verify OTP and authenticate
-  Future<void> verifyOtp(String phone) async {
-    final otp = otpController.text.trim();
+  /// Resend OTP for a known full phone number
+  Future<void> resendOtp(String fullPhone, {String? email}) async {
+    final normalizedPhone = _normalizePhone(fullPhone);
+    final normalizedEmail = _normalizeEmail(email);
 
-    if (otp.isEmpty || otp.length != 6) {
+    if (normalizedPhone.isEmpty) {
+      _showError('Numéro invalide');
+      return;
+    }
+
+    try {
+      isLoading.value = true;
+      final response = await _authRepo.sendOtp(
+        normalizedPhone,
+        email: normalizedEmail,
+      );
+      final channels = (response['channels'] as List?)
+              ?.map((channel) => channel.toString())
+              .toList() ??
+          <String>[];
+      final debugOtp = response['debug_otp']?.toString();
       Get.snackbar(
-        'Erreur',
-        'Veuillez entrer le code à 6 chiffres',
+        debugOtp != null && debugOtp.isNotEmpty ? 'Code de test' : 'Succès',
+        debugOtp != null && debugOtp.isNotEmpty
+            ? 'OTP: $debugOtp'
+            : _deliverySuccessMessage(channels, email: normalizedEmail),
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
+        backgroundColor: debugOtp != null && debugOtp.isNotEmpty
+            ? Colors.orange
+            : Get.theme.colorScheme.primary,
         colorText: Colors.white,
       );
+    } catch (e) {
+      _showError(e.toString());
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Verify OTP and authenticate user
+  Future<void> verifyOtp(String phone, {String? email}) async {
+    final normalizedPhone = _normalizePhone(phone);
+    final otp = otpController.text.replaceAll(RegExp(r'\D'), '');
+    final normalizedEmail = _normalizeEmail(email);
+
+    if (otp.isEmpty || otp.length != 6) {
+      _showError('Veuillez entrer le code à 6 chiffres');
+      return;
+    }
+    if (normalizedPhone.isEmpty) {
+      _showError('Numéro de téléphone invalide');
       return;
     }
 
     try {
       isLoading.value = true;
 
-      // Simulate OTP verification (for development)
-      await Future.delayed(const Duration(seconds: 2));
+      final response = await _authRepo.verifyOtp(
+        normalizedPhone,
+        otp,
+        email: normalizedEmail,
+      );
 
-      // Skip OTP verification for UI/UX testing - accept any 6-digit code
-      // Check if OTP matches
-      // if (otp == generatedOtp.value) {
-        // Save mock tokens
-        await _storage.saveToken('mock_access_token_${DateTime.now().millisecondsSinceEpoch}');
-        await _storage.saveRefreshToken('mock_refresh_token');
-        await _storage.saveUserId('user_${phone}');
+      if (response['success'] == true) {
+        await _session.saveTokens(
+          accessToken: response['access'],
+          refreshToken: response['refresh'],
+        );
+
+        final user = UserModel.fromJson(response['user']);
+        currentUser.value = user;
+        await _session.setCurrentUser(user);
 
         Get.snackbar(
           'Succès',
@@ -134,54 +173,55 @@ class AuthController extends GetxController {
           colorText: Colors.white,
         );
 
-        // Navigate to church setup (Step 1 of onboarding)
-        Get.offAllNamed(AppRoutes.churchSetup);
-      // } else {
-      //   Get.snackbar(
-      //     'Erreur',
-      //     'Code OTP incorrect',
-      //     snackPosition: SnackPosition.BOTTOM,
-      //     backgroundColor: Get.theme.colorScheme.error,
-      //     colorText: Colors.white,
-      //   );
-      // }
+        final isNewUser = response['is_new_user'] == true;
 
-      // TODO: Replace with actual API call when backend is ready
-      /*
-      final response = await _apiService.post(
-        '/auth/verify-otp/',
-        data: {
-          'phone_number': phone,
-          'otp': otp,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = response.data;
-
-        // Save tokens
-        await _storage.saveToken(data['access']);
-        await _storage.saveRefreshToken(data['refresh']);
-        await _storage.saveUserId(data['user']['id']);
-
-        Get.snackbar(
-          AppStrings.success,
-          AppStrings.otpVerified,
-          snackPosition: SnackPosition.BOTTOM,
-        );
-
-        // Navigate to home
-        Get.offAllNamed(AppRoutes.home);
+        if (isNewUser || user.currentChurch == null) {
+          // New user or no church → go to church setup
+          Get.offAllNamed(AppRoutes.churchSetup);
+        } else {
+          Get.offAllNamed(AppRoutes.home);
+        }
       }
-      */
     } catch (e) {
+      _showError(e.toString());
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Load current user profile
+  Future<void> loadCurrentUser() async {
+    try {
+      await _session.hydrate();
+      final cached = _session.currentUser.value;
+      if (cached != null) {
+        currentUser.value = cached;
+      }
+
+      currentUser.value = await _authRepo.getCurrentUser();
+      await _session.setCurrentUser(currentUser.value!);
+    } catch (e) {
+      debugPrint('Error loading user: $e');
+    }
+  }
+
+  /// Update user profile
+  Future<bool> updateProfile(Map<String, dynamic> data) async {
+    try {
+      isLoading.value = true;
+      currentUser.value = await _authRepo.updateProfile(data);
+      await _session.setCurrentUser(currentUser.value!);
       Get.snackbar(
-        'Erreur',
-        e.toString(),
+        'Succès',
+        'Profil mis à jour',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Get.theme.colorScheme.error,
+        backgroundColor: Colors.green,
         colorText: Colors.white,
       );
+      return true;
+    } catch (e) {
+      _showError(e.toString());
+      return false;
     } finally {
       isLoading.value = false;
     }
@@ -189,7 +229,66 @@ class AuthController extends GetxController {
 
   /// Logout
   Future<void> logout() async {
-    await _storage.clearAll();
+    await _session.clearSession();
+    currentUser.value = null;
     Get.offAllNamed(AppRoutes.login);
+  }
+
+  /// Check if user is authenticated
+  Future<bool> checkAuth() async {
+    await _session.hydrate();
+    return _session.isAuthenticated.value;
+  }
+
+  /// Show error snackbar
+  void _showError(String message) {
+    Get.snackbar(
+      'Erreur',
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Get.theme.colorScheme.error,
+      colorText: Colors.white,
+    );
+  }
+
+  String _normalizePhone(String rawInput) {
+    final input = rawInput.trim();
+    if (input.isEmpty) return '';
+
+    final digits = input.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return '';
+
+    if (input.startsWith('+')) {
+      return '+$digits';
+    }
+
+    final country = selectedCountryCode.value.replaceAll(RegExp(r'\D'), '');
+    if (country.isNotEmpty && digits.startsWith(country)) {
+      return '+$digits';
+    }
+
+    final local = digits.replaceFirst(RegExp(r'^0+'), '');
+    if (local.isEmpty) return '';
+    if (country.isEmpty) return '+$local';
+
+    return '+$country$local';
+  }
+
+  String? _normalizeEmail(String? rawInput) {
+    final input = rawInput?.trim() ?? '';
+    if (input.isEmpty) return null;
+
+    final normalized = input.toLowerCase();
+    return GetUtils.isEmail(normalized) ? normalized : null;
+  }
+
+  String _deliverySuccessMessage(List<String> channels, {String? email}) {
+    if (channels.contains('whatsapp') && channels.contains('email')) {
+      return 'Code OTP envoyé sur WhatsApp et par email';
+    }
+    if (channels.contains('email') || (email != null && email.isNotEmpty)) {
+      return 'Code OTP envoyé par email';
+    }
+    return 'Code OTP envoyé sur votre WhatsApp';
   }
 }

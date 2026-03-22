@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get/get.dart';
@@ -11,11 +13,7 @@ class StorageService extends GetxService {
 
   /// Initialize storage services
   Future<StorageService> init() async {
-    _secureStorage = const FlutterSecureStorage(
-      aOptions: AndroidOptions(
-        encryptedSharedPreferences: true,
-      ),
-    );
+    _secureStorage = const FlutterSecureStorage();
     _prefs = await SharedPreferences.getInstance();
     return this;
   }
@@ -75,6 +73,29 @@ class StorageService extends GetxService {
   /// Get current church ID
   String? getCurrentChurchId() {
     return _prefs.getString(AppValues.keyCurrentChurch);
+  }
+
+  /// Save current user JSON payload
+  Future<void> saveCurrentUser(Map<String, dynamic> userJson) async {
+    await _prefs.setString(AppValues.keyCurrentUser, jsonEncode(userJson));
+  }
+
+  /// Get current user JSON payload
+  Map<String, dynamic>? getCurrentUser() {
+    final raw = _prefs.getString(AppValues.keyCurrentUser);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {
+      // Ignore invalid cache
+    }
+    return null;
+  }
+
+  /// Clear current user cache only
+  Future<void> clearCurrentUser() async {
+    await _prefs.remove(AppValues.keyCurrentUser);
   }
 
   /// Save language preference

@@ -24,6 +24,7 @@ class FeedPostWidget extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onBookmark;
   final VoidCallback? onMoreOptions;
+  final VoidCallback? onAuthorTap;
 
   const FeedPostWidget({
     super.key,
@@ -43,6 +44,7 @@ class FeedPostWidget extends StatelessWidget {
     this.onShare,
     this.onBookmark,
     this.onMoreOptions,
+    this.onAuthorTap,
   });
 
   @override
@@ -58,39 +60,45 @@ class FeedPostWidget extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: const Color(0xFFE5E7EB),
-                  backgroundImage: authorImageUrl != null
-                      ? NetworkImage(authorImageUrl!)
-                      : null,
-                  child: authorImageUrl == null
-                      ? Icon(
-                          _getPostIcon(),
-                          color: const Color(0xFF6366F1),
-                        )
-                      : null,
+                GestureDetector(
+                  onTap: onAuthorTap,
+                  child: CircleAvatar(
+                    backgroundColor: const Color(0xFFE5E7EB),
+                    backgroundImage: authorImageUrl != null
+                        ? NetworkImage(authorImageUrl!)
+                        : null,
+                    child: authorImageUrl == null
+                        ? Icon(
+                            _getPostIcon(),
+                            color: const Color(0xFF6366F1),
+                          )
+                        : null,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        authorName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF1F2937),
+                  child: GestureDetector(
+                    onTap: onAuthorTap,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          authorName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: Color(0xFF1F2937),
+                          ),
                         ),
-                      ),
-                      Text(
-                        timeAgo,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF6B7280),
+                        Text(
+                          timeAgo,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF6B7280),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 IconButton(

@@ -6,6 +6,7 @@ import '../../events/views/events_view.dart';
 import '../../chat/views/chat_view.dart';
 import '../../profile/views/profile_view.dart';
 import '../controllers/main_layout_controller.dart';
+import '../widgets/mini_player_widget.dart';
 
 class MainLayoutView extends GetView<MainLayoutController> {
   const MainLayoutView({super.key});
@@ -21,9 +22,16 @@ class MainLayoutView extends GetView<MainLayoutController> {
     ];
 
     return Scaffold(
-      body: Obx(() => IndexedStack(
-            index: controller.currentIndex.value,
-            children: pages,
+      body: Obx(() => Column(
+            children: [
+              Expanded(
+                child: IndexedStack(
+                  index: controller.currentIndex.value,
+                  children: pages,
+                ),
+              ),
+              const MiniPlayerWidget(),
+            ],
           )),
       bottomNavigationBar: Obx(() => Container(
             decoration: BoxDecoration(

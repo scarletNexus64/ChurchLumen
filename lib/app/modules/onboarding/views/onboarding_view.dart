@@ -12,33 +12,35 @@ class OnboardingView extends GetView<OnboardingController> {
   Widget build(BuildContext context) {
     final themeController = Get.find<ThemeController>();
 
-    return Obx(() => Scaffold(
-      backgroundColor: themeController.backgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Skip button
-            _buildTopBar(),
+    return Obx(
+      () => Scaffold(
+        backgroundColor: themeController.backgroundColor,
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Skip button
+              _buildTopBar(),
 
-            // Pages
-            Expanded(
-              child: PageView.builder(
-                controller: controller.pageController,
-                onPageChanged: controller.onPageChanged,
-                itemCount: controller.pages.length,
-                itemBuilder: (context, index) {
-                  final page = controller.pages[index];
-                  return _buildPage(page);
-                },
+              // Pages
+              Expanded(
+                child: PageView.builder(
+                  controller: controller.pageController,
+                  onPageChanged: controller.onPageChanged,
+                  itemCount: controller.pages.length,
+                  itemBuilder: (context, index) {
+                    final page = controller.pages[index];
+                    return _buildPage(page);
+                  },
+                ),
               ),
-            ),
 
-            // Bottom section with indicators and buttons
-            _buildBottomSection(),
-          ],
+              // Bottom section with indicators and buttons
+              _buildBottomSection(),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildTopBar() {
@@ -73,58 +75,56 @@ class OnboardingView extends GetView<OnboardingController> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Icon with gradient background
-          Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(
-              gradient: page.gradient,
-              borderRadius: BorderRadius.circular(40),
-              boxShadow: [
-                BoxShadow(
-                  color: page.gradient.colors.first.withOpacity(0.3),
-                  blurRadius: 30,
-                  offset: const Offset(0, 15),
-                ),
-              ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Icon with gradient background
+            Container(
+              width: 160,
+              height: 160,
+              decoration: BoxDecoration(
+                gradient: page.gradient,
+                borderRadius: BorderRadius.circular(40),
+                boxShadow: [
+                  BoxShadow(
+                    color: page.gradient.colors.first.withOpacity(0.3),
+                    blurRadius: 30,
+                    offset: const Offset(0, 15),
+                  ),
+                ],
+              ),
+              child: Icon(page.icon, size: 80, color: Colors.white),
             ),
-            child: Icon(
-              page.icon,
-              size: 80,
-              color: Colors.white,
+
+            const SizedBox(height: 60),
+
+            // Title
+            Text(
+              page.title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: themeController.textPrimaryColor,
+                height: 1.3,
+              ),
             ),
-          ),
 
-          const SizedBox(height: 60),
+            const SizedBox(height: 20),
 
-          // Title
-          Text(
-            page.title,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: themeController.textPrimaryColor,
-              height: 1.3,
+            // Description
+            Text(
+              page.description,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                color: themeController.textSecondaryColor,
+                height: 1.6,
+              ),
             ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // Description
-          Text(
-            page.description,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              color: themeController.textSecondaryColor,
-              height: 1.6,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -137,27 +137,30 @@ class OnboardingView extends GetView<OnboardingController> {
       child: Column(
         children: [
           // Page indicators
-          Obx(() => Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  controller.pages.length,
-                  (index) => _buildIndicator(
-                    isActive: index == controller.currentPage.value,
-                    gradient: controller.pages[index].gradient,
-                  ),
+          Obx(
+            () => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                controller.pages.length,
+                (index) => _buildIndicator(
+                  isActive: index == controller.currentPage.value,
+                  gradient: controller.pages[index].gradient,
                 ),
-              )),
+              ),
+            ),
+          ),
 
           const SizedBox(height: 32),
 
           // Navigation buttons
           Obx(() {
-            final isLastPage = controller.currentPage.value == controller.pages.length - 1;
+            final isLastPage =
+                controller.currentPage.value == controller.pages.length - 1;
             final primaryColor = themeController.primaryColor.value;
             final currentGradient = LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [primaryColor, primaryColor.withOpacity(0.7)],
+              colors: [primaryColor, primaryColor.withValues(alpha: 0.7)],
             );
 
             return Row(
@@ -173,7 +176,9 @@ class OnboardingView extends GetView<OnboardingController> {
                         color: themeController.borderColor,
                         width: 2,
                       ),
-                      borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                      borderRadius: BorderRadius.circular(
+                        AppValues.radiusMedium,
+                      ),
                     ),
                     child: IconButton(
                       onPressed: controller.previousPage,
@@ -188,10 +193,14 @@ class OnboardingView extends GetView<OnboardingController> {
                     height: 56,
                     decoration: BoxDecoration(
                       gradient: currentGradient,
-                      borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                      borderRadius: BorderRadius.circular(
+                        AppValues.radiusMedium,
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: currentGradient.colors.first.withOpacity(0.3),
+                          color: currentGradient.colors.first.withValues(
+                            alpha: 0.3,
+                          ),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         ),
@@ -203,7 +212,9 @@ class OnboardingView extends GetView<OnboardingController> {
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppValues.radiusMedium),
+                          borderRadius: BorderRadius.circular(
+                            AppValues.radiusMedium,
+                          ),
                         ),
                       ),
                       child: Text(
@@ -225,7 +236,10 @@ class OnboardingView extends GetView<OnboardingController> {
     );
   }
 
-  Widget _buildIndicator({required bool isActive, required LinearGradient gradient}) {
+  Widget _buildIndicator({
+    required bool isActive,
+    required LinearGradient gradient,
+  }) {
     final themeController = Get.find<ThemeController>();
     final primaryColor = themeController.primaryColor.value;
 

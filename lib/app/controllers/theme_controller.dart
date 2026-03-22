@@ -25,7 +25,9 @@ class ThemeController extends GetxController {
   void _loadThemePreferences() {
     // Load theme mode
     final savedThemeMode = _storageService.getThemeMode();
-    themeMode.value = savedThemeMode == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    themeMode.value = savedThemeMode == 'dark'
+        ? ThemeMode.dark
+        : ThemeMode.light;
 
     // Load primary color
     final savedPrimaryColor = _storageService.getInt('primary_color');
@@ -73,7 +75,7 @@ class ThemeController extends GetxController {
     return LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [primaryColor.value, primaryColor.value.withOpacity(0.8)],
+      colors: [primaryColor.value, primaryColor.value.withValues(alpha: 0.8)],
     );
   }
 
@@ -82,7 +84,10 @@ class ThemeController extends GetxController {
     return LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [secondaryColor.value, secondaryColor.value.withOpacity(0.8)],
+      colors: [
+        secondaryColor.value,
+        secondaryColor.value.withValues(alpha: 0.8),
+      ],
     );
   }
 
@@ -96,13 +101,13 @@ class ThemeController extends GetxController {
   /// Update primary color
   Future<void> updatePrimaryColor(Color color) async {
     primaryColor.value = color;
-    await _storageService.saveInt('primary_color', color.value);
+    await _storageService.saveInt('primary_color', color.toARGB32());
   }
 
   /// Update secondary color
   Future<void> updateSecondaryColor(Color color) async {
     secondaryColor.value = color;
-    await _storageService.saveInt('secondary_color', color.value);
+    await _storageService.saveInt('secondary_color', color.toARGB32());
   }
 
   /// Generate dynamic theme based on saved colors

@@ -1,19 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../controllers/theme_controller.dart';
 
 class ContentTypeTag extends StatelessWidget {
   final String type;
 
-  const ContentTypeTag({
-    super.key,
-    required this.type,
-  });
+  const ContentTypeTag({super.key, required this.type});
 
   @override
   Widget build(BuildContext context) {
-    final themeController = Get.find<ThemeController>();
     final config = _getTypeConfig(type);
 
     return Container(
@@ -29,11 +23,7 @@ class ContentTypeTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            config.icon,
-            size: 14,
-            color: config.color,
-          ),
+          Icon(config.icon, size: 14, color: config.color),
           const SizedBox(width: 6),
           Text(
             config.label,
@@ -96,9 +86,5 @@ class _TypeConfig {
   final IconData icon;
   final Color color;
 
-  _TypeConfig({
-    required this.label,
-    required this.icon,
-    required this.color,
-  });
+  _TypeConfig({required this.label, required this.icon, required this.color});
 }

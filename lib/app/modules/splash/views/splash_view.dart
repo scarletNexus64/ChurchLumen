@@ -1,26 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/values/app_strings.dart';
-import '../../../routes/app_routes.dart';
+import '../controllers/splash_controller.dart';
 
-class SplashView extends StatefulWidget {
+class SplashView extends GetView<SplashController> {
   const SplashView({super.key});
-
-  @override
-  State<SplashView> createState() => _SplashViewState();
-}
-
-class _SplashViewState extends State<SplashView> {
-  @override
-  void initState() {
-    super.initState();
-    // Navigate after 3 seconds
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        Get.offAllNamed(AppRoutes.onboarding);
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,10 +49,7 @@ class _SplashViewState extends State<SplashView> {
             width: 180,
             height: 180,
             padding: const EdgeInsets.all(20),
-            child: Image.asset(
-              'assets/images/logo.png',
-              fit: BoxFit.contain,
-            ),
+            child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
           ),
         );
       },
@@ -140,9 +121,7 @@ class _SplashViewState extends State<SplashView> {
                 height: 40,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    Color(0xFF6366F1),
-                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
                 ),
               ),
               SizedBox(height: 16),

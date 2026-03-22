@@ -11,10 +11,16 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final isDark = controller.isDarkMode.value;
-      final bgColor = isDark ? const Color(0xFF111827) : const Color(0xFFF9FAFB);
+      final bgColor = isDark
+          ? const Color(0xFF111827)
+          : const Color(0xFFF9FAFB);
       final cardColor = isDark ? const Color(0xFF1F2937) : Colors.white;
-      final textColor = isDark ? const Color(0xFFF9FAFB) : const Color(0xFF111827);
-      final subtextColor = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+      final textColor = isDark
+          ? const Color(0xFFF9FAFB)
+          : const Color(0xFF111827);
+      final subtextColor = isDark
+          ? const Color(0xFF9CA3AF)
+          : const Color(0xFF6B7280);
 
       return Scaffold(
         backgroundColor: bgColor,
@@ -38,7 +44,11 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Dark Mode Toggle
-                        _buildDarkModeToggle(cardColor, textColor, subtextColor),
+                        _buildDarkModeToggle(
+                          cardColor,
+                          textColor,
+                          subtextColor,
+                        ),
 
                         const SizedBox(height: 32),
 
@@ -60,7 +70,8 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
                           title: 'Couleur secondaire',
                           subtitle: 'Pour les accents et détails',
                           colors: controller.secondaryColors,
-                          selectedColor: controller.selectedSecondaryColor.value,
+                          selectedColor:
+                              controller.selectedSecondaryColor.value,
                           onSelect: controller.selectSecondaryColor,
                           textColor: textColor,
                           subtextColor: subtextColor,
@@ -113,7 +124,11 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
     );
   }
 
-  Widget _buildDarkModeToggle(Color cardColor, Color textColor, Color subtextColor) {
+  Widget _buildDarkModeToggle(
+    Color cardColor,
+    Color textColor,
+    Color subtextColor,
+  ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -121,7 +136,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
         borderRadius: BorderRadius.circular(AppValues.radiusMedium),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -134,8 +149,12 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
             height: 48,
             decoration: BoxDecoration(
               color: controller.isDarkMode.value
-                  ? controller.selectedPrimaryColor.value.color.withOpacity(0.1)
-                  : controller.selectedPrimaryColor.value.color.withOpacity(0.1),
+                  ? controller.selectedPrimaryColor.value.color.withValues(
+                      alpha: 0.1,
+                    )
+                  : controller.selectedPrimaryColor.value.color.withValues(
+                      alpha: 0.1,
+                    ),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
@@ -159,10 +178,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
                 const SizedBox(height: 4),
                 Text(
                   'Basculer entre clair et sombre',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: subtextColor,
-                  ),
+                  style: GoogleFonts.inter(fontSize: 13, color: subtextColor),
                 ),
               ],
             ),
@@ -170,7 +186,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
           Switch(
             value: controller.isDarkMode.value,
             onChanged: (_) => controller.toggleDarkMode(),
-            activeColor: controller.selectedPrimaryColor.value.color,
+            activeThumbColor: controller.selectedPrimaryColor.value.color,
           ),
         ],
       ),
@@ -200,10 +216,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
         const SizedBox(height: 6),
         Text(
           subtitle,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            color: subtextColor,
-          ),
+          style: GoogleFonts.inter(fontSize: 13, color: subtextColor),
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -231,18 +244,14 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
                   boxShadow: [
                     if (isSelected)
                       BoxShadow(
-                        color: color.color.withOpacity(0.4),
+                        color: color.color.withValues(alpha: 0.4),
                         blurRadius: 12,
                         offset: const Offset(0, 6),
                       ),
                   ],
                 ),
                 child: isSelected
-                    ? const Icon(
-                        Icons.check,
-                        color: Colors.white,
-                        size: 28,
-                      )
+                    ? const Icon(Icons.check, color: Colors.white, size: 28)
                     : null,
               ),
             );
@@ -260,7 +269,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
         borderRadius: BorderRadius.circular(AppValues.radiusMedium),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -342,10 +351,7 @@ class ThemeSelectionView extends GetView<ThemeSelectionController> {
         ),
         child: Text(
           'Continuer',
-          style: GoogleFonts.inter(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
     );

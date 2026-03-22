@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide Response, FormData, MultipartFile;
 
 import '../../core/utils/app_config.dart';
-import '../../core/values/app_values.dart';
+import '../../routes/app_routes.dart';
+import 'session_service.dart';
 import 'storage_service.dart';
 
 /// API Service for HTTP requests
@@ -10,6 +12,7 @@ class ApiService extends GetxService {
   late Dio _dio;
   final _config = AppConfig();
   final _storage = Get.find<StorageService>();
+  final _session = Get.find<SessionService>();
 
   /// Initialize API service
   Future<ApiService> init() async {
@@ -42,37 +45,42 @@ class ApiService extends GetxService {
         }
 
         if (_config.isDebugMode) {
-          print('🌐 REQUEST[${options.method}] => ${options.uri}');
-          print('Headers: ${options.headers}');
-          print('Data: ${options.data}');
+          debugPrint('🌐 REQUEST[${options.method}] => ${options.uri}');
+          debugPrint('Headers: ${options.headers}');
+          debugPrint('Data: ${options.data}');
         }
 
         return handler.next(options);
       },
       onResponse: (response, handler) {
         if (_config.isDebugMode) {
-          print(
-              '✅ RESPONSE[${response.statusCode}] => ${response.requestOptions.uri}');
-          print('Data: ${response.data}');
+          debugPrint(
+            '✅ RESPONSE[${response.statusCode}] => ${response.requestOptions.uri}',
+          );
+          debugPrint('Data: ${response.data}');
         }
         return handler.next(response);
       },
       onError: (error, handler) async {
         if (_config.isDebugMode) {
-          print('❌ ERROR[${error.response?.statusCode}] => ${error.message}');
-          print('Response: ${error.response?.data}');
+          debugPrint(
+            '❌ ERROR[${error.response?.statusCode}] => ${error.message}',
+          );
+          debugPrint('Response: ${error.response?.data}');
         }
 
         // Handle 401 Unauthorized - Token expired
-        if (error.response?.statusCode == 401) {
+        final requestPath = error.requestOptions.path;
+        final isRefreshRequest = requestPath.contains('/auth/refresh/');
+        if (error.response?.statusCode == 401 && !isRefreshRequest) {
           final refreshed = await _refreshToken();
           if (refreshed) {
             // Retry the request with new token
             return handler.resolve(await _retry(error.requestOptions));
           } else {
             // Refresh failed, logout user
-            await _storage.clearAll();
-            Get.offAllNamed('/login');
+            await _session.clearSession();
+            Get.offAllNamed(AppRoutes.login);
           }
         }
 
@@ -88,7 +96,7 @@ class ApiService extends GetxService {
       if (refreshToken == null) return false;
 
       final response = await _dio.post(
-        '/api/auth/refresh/',
+        '/auth/refresh/',
         data: {'refresh': refreshToken},
       );
 
@@ -230,10 +238,7 @@ class ApiService extends GetxService {
       // Add files
       for (var path in filePaths) {
         formData.files.add(
-          MapEntry(
-            fileKey,
-            await MultipartFile.fromFile(path),
-          ),
+          MapEntry(fileKey, await MultipartFile.fromFile(path)),
         );
       }
 
@@ -248,9 +253,7 @@ class ApiService extends GetxService {
         endpoint,
         data: formData,
         onSendProgress: onProgress,
-        options: Options(
-          headers: {'Content-Type': 'multipart/form-data'},
-        ),
+        options: Options(headers: {'Content-Type': 'multipart/form-data'}),
       );
     } on DioException catch (e) {
       throw _handleError(e);
@@ -290,26 +293,38 @@ class ApiService extends GetxService {
       case DioExceptionType.badResponse:
         final statusCode = error.response?.statusCode;
         final data = error.response?.data;
+        final extracted = _extractApiErrorMessage(data);
 
         if (statusCode != null) {
           switch (statusCode) {
             case 400:
-              errorMessage = data['message'] ?? 'Requête invalide';
+              errorMessage =
+                  extracted.isNotEmpty ? extracted : 'Requête invalide';
               break;
             case 401:
-              errorMessage = 'Session expirée, veuillez vous reconnecter';
+              errorMessage = extracted.isNotEmpty
+                  ? extracted
+                  : 'Session expirée, veuillez vous reconnecter';
               break;
             case 403:
-              errorMessage = 'Accès refusé';
+              errorMessage = extracted.isNotEmpty ? extracted : 'Accès refusé';
               break;
             case 404:
-              errorMessage = 'Ressource non trouvée';
+              errorMessage =
+                  extracted.isNotEmpty ? extracted : 'Ressource non trouvée';
+              break;
+            case 429:
+              errorMessage = extracted.isNotEmpty
+                  ? extracted
+                  : 'Trop de requêtes, réessayez dans quelques secondes';
               break;
             case 500:
-              errorMessage = 'Erreur serveur';
+              errorMessage =
+                  extracted.isNotEmpty ? extracted : 'Erreur serveur';
               break;
             default:
-              errorMessage = data?['message'] ?? 'Erreur $statusCode';
+              errorMessage =
+                  extracted.isNotEmpty ? extracted : 'Erreur $statusCode';
           }
         }
         break;
@@ -319,7 +334,13 @@ class ApiService extends GetxService {
         break;
 
       case DioExceptionType.connectionError:
-        errorMessage = 'Pas de connexion Internet';
+        final host = _config.apiHost ?? _config.apiBaseUrl;
+        if (_config.usesLoopbackApiHost) {
+          errorMessage =
+              'Serveur injoignable ($host). Sur Android, utilisez l\'IP locale du PC ou un domaine public, pas localhost.';
+        } else {
+          errorMessage = 'Impossible d\'atteindre le serveur ($host)';
+        }
         break;
 
       default:
@@ -327,6 +348,53 @@ class ApiService extends GetxService {
     }
 
     return errorMessage;
+  }
+
+  String _extractApiErrorMessage(dynamic data) {
+    if (data == null) return '';
+
+    if (data is String && data.trim().isNotEmpty) {
+      return data.trim();
+    }
+
+    if (data is Map) {
+      for (final key in const ['error', 'message', 'detail']) {
+        final value = data[key];
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+      }
+
+      final nonFieldErrors = data['non_field_errors'];
+      if (nonFieldErrors is List && nonFieldErrors.isNotEmpty) {
+        final first = nonFieldErrors.first;
+        if (first is String && first.trim().isNotEmpty) {
+          return first.trim();
+        }
+      }
+
+      for (final entry in data.entries) {
+        final value = entry.value;
+        if (value is String && value.trim().isNotEmpty) {
+          return value.trim();
+        }
+        if (value is List && value.isNotEmpty) {
+          final first = value.first;
+          if (first is String && first.trim().isNotEmpty) {
+            return first.trim();
+          }
+        }
+      }
+    }
+
+    if (data is List && data.isNotEmpty) {
+      final first = data.first;
+      if (first is String && first.trim().isNotEmpty) {
+        return first.trim();
+      }
+    }
+
+    return '';
   }
 
   /// Get Dio instance (for advanced usage)
